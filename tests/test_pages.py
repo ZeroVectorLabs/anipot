@@ -3,7 +3,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 import build_pages
 
 EXPECTED = {"index.html", "how-it-works.html", "limits.html", "timeline.html", "replay.html", "dashboard.html",
-            "dashboard-hybrid.html", "dashboard-lab.html", "dashboard-real.html", "dashboard-onprem.html", ".nojekyll"}
+            "dashboard-hybrid.html", "dashboard-lab.html", "dashboard-real.html", "dashboard-onprem.html",
+            "assets-hybrid.html", "assets-lab.html", "assets-real.html", "assets-onprem.html", ".nojekyll"}
 
 
 def test_site_builds_every_page(tmp_path):
@@ -29,8 +30,10 @@ def test_every_scenario_dashboard_has_real_content_and_links_back(tmp_path):
     build_pages.build(str(tmp_path))
     for slug, *_ in build_pages.SCENARIOS:
         html = (tmp_path / ("dashboard-%s.html" % slug)).read_text()
-        assert "Assets scanned" in html and "Anipot demo" in html
-        assert '"assets": ' in html and '"findings": []' not in html or slug == "onprem"
+        assert "Assets scanned" in html and 'href="index.html"' in html          # tab back to the demo index
+        assert 'href="assets-%s.html"' % slug in html                            # tab to the Assets page
+        assets = (tmp_path / ("assets-%s.html" % slug)).read_text()
+        assert 'href="dashboard-%s.html"' % slug in assets and '"assets": [{' in assets
     index = (tmp_path / "index.html").read_text()
     for slug, *_ in build_pages.SCENARIOS:
         assert "dashboard-%s.html" % slug in index

@@ -30,6 +30,7 @@ h1{font-size:22px;margin:0 0 4px}.sub{color:var(--mut);margin-bottom:18px}.note{
 .chip{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:#2a2160;margin-top:3px}
 .gap{grid-column:1/4;text-align:center;color:var(--mut);font-size:11px;padding:2px 0}
 .cross{grid-column:1/4;text-align:center;color:var(--hi);font-size:12px;font-weight:600;padding:4px 0;border-top:1px dashed var(--hi);border-bottom:1px dashed var(--hi);margin:4px 0}
+@media(max-width:720px){body{padding:14px 10px}.card{padding:16px;border-radius:22px}.tl{grid-template-columns:1fr}.axis,.lane{display:none}.ev.onprem,.ev.cloud{grid-column:1;text-align:left;border-right:1px solid var(--line)}.ev.onprem{border-left:3px solid var(--onp)}.gap,.cross{grid-column:1}}
 .lane{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
 </style></head><body>
 <h1>Attacker timeline</h1><div class="sub" id="sub"></div><div id="notes"></div><div id="chains"></div>

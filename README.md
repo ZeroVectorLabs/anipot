@@ -16,7 +16,7 @@ Needs Python 3.9+.
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt -r requirements-dev.txt
-.venv/bin/python -m pytest -q                       # 62 tests
+.venv/bin/python -m pytest -q                       # 70 tests
 
 # 1. Scan the hybrid lab (Terraform + on-prem inventory) -> findings, attack paths, decoys, dashboard
 .venv/bin/python -m anipot scan fixtures/hybrid --out out
@@ -28,7 +28,7 @@ python3 -m venv .venv
   --report out/report.json --out out/timeline
 ```
 
-Open `out/dashboard.html` and `out/timeline/timeline.html` in a browser. Both are single self-contained files that make no
+Open `out/dashboard.html`, `out/assets.html` and `out/timeline/timeline.html` in a browser. Both are single self-contained files that make no
 network requests. A static demo of both is in [`docs/`](docs/index.html) (see [GitHub Pages](#github-pages-demo)).
 
 ## How it works
@@ -61,8 +61,8 @@ network requests. A static demo of both is in [`docs/`](docs/index.html) (see [G
 
 | Command | What it does |
 |---|---|
-| `anipot scan <folder> [--out DIR] [--budget N] [--separate] [--no-infer-links] [--mode auto\|terraform\|onprem]` | Findings, attack paths, decoys, `report.json`, `dashboard.html`. Cloud and on-prem are merged automatically when both are present. |
-| `anipot dashboard <report.json> [--out FILE]` | Rebuild the dashboard from a report. |
+| `anipot scan <folder> [--out DIR] [--budget N] [--separate] [--no-infer-links] [--mode auto\|terraform\|onprem]` | Findings, attack paths, decoys, `report.json`, `dashboard.html`, `assets.html`. Cloud and on-prem are merged automatically when both are present. |
+| `anipot dashboard <report.json> [--out FILE]` | Rebuild the dashboard and Assets pages from a report. |
 | `anipot ingest <cloudtrail> --report R` | CloudTrail logs to decoy-touching sessions, verdicts and replays. |
 | `anipot ingest-canary <logs> --report R [--gap-minutes N]` | OpenCanary logs to sessions, verdicts and replays. |
 | `anipot timeline --cloudtrail L --opencanary L --report R` | One evidence-linked timeline across both sources. |
@@ -137,7 +137,7 @@ anipot/
   cloudtrail.py opencanary.py  log ingesters
   agent_detect.py           multi-signal AI-agent score
   timeline.py               evidence-linked cross-source timeline
-  dashboard.py replay.py timeline_html.py   self-contained HTML pages
+  dashboard.py assets_page.py ui.py replay.py timeline_html.py   self-contained HTML pages
   cli.py models.py
 fixtures/                   synthetic lab environments and logs
 tests/                      pytest suite

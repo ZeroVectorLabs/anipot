@@ -6,6 +6,7 @@ from dataclasses import asdict
 from .parser import parse_folder_with_warnings
 from .ranker import analyze, plan_decoys
 from .decoys import render, validate
+from .assets_page import asset_rows, render_assets
 
 
 def _has_tf(folder):
@@ -61,6 +62,7 @@ def _scan_combined(args):
                                 "decoys": [asdict(s) for s in specs], "link_notes": notes, "warnings": warnings},
                    "cloud": {"decoys": [asdict(s) for s in cloud_specs]},
                    "stats": {"assets": max(0, len(graph.assets) - 1), "mode": "cloud + on-prem"},
+                   "assets": asset_rows(graph, findings, paths, specs),
                    "paths": [asdict(p) for p in paths]}, fh, indent=2)
     _write_dashboard(args.out)
     _report("combined cloud + on-prem", graph, findings, paths, specs)
@@ -79,26 +81,33 @@ def _scan_combined(args):
     return 0 if (ok_tf and ok_js) else 1
 
 
-def _write_dashboard(out_dir):
-    """dashboard.html next to report.json, in the same folder."""
+def _write_pages(report, out_dir, dash="dashboard.html", assets="assets.html", title=""):
+    """Dashboard + Assets pages next to each other, linked by the top-bar tabs."""
     from .dashboard import render_dashboard
+    nav = {"dashboard": dash, "assets": assets}
+    with open(os.path.join(out_dir, dash), "w") as fh:
+        fh.write(render_dashboard(report, title, nav))
+    with open(os.path.join(out_dir, assets), "w") as fh:
+        fh.write(render_assets(report, title, nav))
+
+
+def _write_dashboard(out_dir):
+    """dashboard.html and assets.html next to report.json, in the same folder."""
     with open(os.path.join(out_dir, "report.json")) as fh:
         report = json.load(fh)
-    with open(os.path.join(out_dir, "dashboard.html"), "w") as fh:
-        fh.write(render_dashboard(report))
-    print(f"  dashboard -> {out_dir}/dashboard.html")
+    _write_pages(report, out_dir)
+    print(f"  dashboard -> {out_dir}/dashboard.html   assets -> {out_dir}/assets.html")
 
 
 def cmd_dashboard(args):
-    from .dashboard import render_dashboard
     try:
         report = json.load(open(args.report))
     except (OSError, ValueError) as exc:
         print("Could not read report:", exc)
         return 2
-    with open(args.out, "w") as fh:
-        fh.write(render_dashboard(report))
-    print("dashboard ->", args.out)
+    out_dir = os.path.dirname(os.path.abspath(args.out))
+    _write_pages(report, out_dir, dash=os.path.basename(args.out))
+    print("dashboard ->", args.out, "  assets -> assets.html" if report.get("assets") else "  (no asset list in this report; re-run scan)")
     return 0
 
 
@@ -112,7 +121,7 @@ def cmd_scan(args):
         return 2
     os.makedirs(args.out, exist_ok=True)
     ok_all, report = True, {}
-    node_counts, labels = [], []
+    node_counts, labels, all_assets = [], [], []
 
     if do_tf and do_onprem and not args.separate:
         return _scan_combined(args)
@@ -130,6 +139,7 @@ def cmd_scan(args):
                            "decoys": [asdict(s) for s in specs], "warnings": warnings}
         _report("cloud/terraform", graph, findings, paths, specs)
         node_counts.append(len(graph.assets)); labels.append("cloud")
+        all_assets += asset_rows(graph, findings, paths, specs)
         for w in warnings:
             print("  note:", w)
         print(f"  {len(specs)} decoys -> {args.out}/decoys.tf (validation: {'OK' if ok else 'FAILED'}: {msg})")
@@ -149,9 +159,11 @@ def cmd_scan(args):
                             "decoys": [asdict(s) for s in specs]}
         _report("on-prem", graph, findings, paths, specs)
         node_counts.append(len(graph.assets)); labels.append("on-prem")
+        all_assets += asset_rows(graph, findings, paths, specs)
         print(f"  {len(specs)} decoys -> {args.out}/decoys_onprem.json (validation: {'OK' if ok else 'FAILED'}: {msg})")
 
     report["stats"] = {"assets": sum(max(0, n - 1) for n in node_counts), "mode": " + ".join(labels)}
+    report["assets"] = all_assets
     # replay expects a flat list of paths; merge both worlds
     report["paths"] = [p for part in ("cloud", "onprem") for p in report.get(part, {}).get("paths", [])]
     with open(os.path.join(args.out, "report.json"), "w") as fh:

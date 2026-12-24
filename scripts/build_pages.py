@@ -17,6 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from anipot import cli, cloudtrail, opencanary                       # noqa: E402
 from anipot.agent_detect import score_session                        # noqa: E402
+from anipot.assets_page import render_assets                         # noqa: E402
 from anipot.dashboard import render_dashboard                        # noqa: E402
 from anipot.models import AttackPath, Event                          # noqa: E402
 from anipot.replay import render_html                                # noqa: E402
@@ -51,7 +52,7 @@ code{background:#1a1340;padding:2px 7px;border-radius:8px}a{color:#9a78ff}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px 10px;border-bottom:1px solid #2f2766;text-align:left;vertical-align:top}th{color:#8f88b5;font-weight:600}
 """
 
-BACK = ('<style>body{padding-top:58px!important}</style><a href="index.html" style="position:absolute;top:14px;left:16px;z-index:9;background:#1a1340;color:#f1eefc;'
+BACK = ('<a href="index.html" style="display:inline-block;margin:0 0 14px 4px;background:#1a1340;color:#f1eefc;'
         'border:1px solid #2f2766;border-radius:99px;padding:6px 14px;font:13px -apple-system,Segoe UI,sans-serif;'
         'text-decoration:none">&larr; Anipot demo</a>')
 
@@ -132,8 +133,11 @@ def build(out: str) -> list:
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
             cli.main(["scan", os.path.join(FX, folder), "--out", tmp])
             reports[slug] = json.load(open(os.path.join(tmp, "report.json")))
-        write("dashboard-%s.html" % slug, with_back(render_dashboard(reports[slug], title)))
-    write("dashboard.html", with_back(render_dashboard(reports["hybrid"], "Hybrid lab")))   # keep the old URL working
+        nav = {"demo": "index.html", "dashboard": "dashboard-%s.html" % slug, "assets": "assets-%s.html" % slug}
+        write("dashboard-%s.html" % slug, render_dashboard(reports[slug], title, nav))
+        write("assets-%s.html" % slug, render_assets(reports[slug], title, nav))
+    nav = {"demo": "index.html", "dashboard": "dashboard.html", "assets": "assets-hybrid.html"}
+    write("dashboard.html", render_dashboard(reports["hybrid"], "Hybrid lab", nav))     # keep the old URL working
 
     report = reports["hybrid"]
     cloud = cloudtrail.ingest(cloudtrail.load_records(os.path.join(FX, "timeline", "cloudtrail.json")),

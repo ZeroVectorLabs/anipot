@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anipot assets</title><style>
+:root{--ink:#0b0818;--panel:#120d28;--card:#1a1340;--card2:#211d21;--line:#2f2766;--acc:#7b4cff;--acc2:#6c3df0;--tx:#f1eefc;--sub:#cfc9ea;--mut:#8f88b5;
+--crit:#d6336c;--high:#e8892b;--med:#e6c229;--low:#5aa9e6;--ok:#4cc38a}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--tx);font:14px/1.5 "Avenir Next",-apple-system,Segoe UI,Roboto,sans-serif;padding:28px 18px;
+ background:radial-gradient(1200px 700px at 8% 0,#6a2cf0 0,transparent 60%),radial-gradient(900px 700px at 100% 100%,#3a1a8f 0,transparent 55%),#1a0b4a}
+.frame{max-width:1280px;margin:auto;background:var(--ink);border-radius:32px;padding:14px;box-shadow:0 30px 80px #0008}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#15112b;border-radius:24px;padding:8px}
+.logo{width:40px;height:40px;border-radius:13px;background:#0b0818;display:grid;place-items:center;font-weight:800;flex:none}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tab{padding:9px 16px;border-radius:14px;color:var(--mut);text-decoration:none;font-size:14px;white-space:nowrap}
+.tab:hover{color:#fff}.tab.on{background:var(--acc2);color:#fff}
+.search{flex:1 1 200px;min-width:0;background:#1d1838;border-radius:14px;border:0;color:var(--tx);padding:11px 16px;font:inherit;outline:none}
+.search::placeholder{color:var(--mut)}.search:focus{box-shadow:0 0 0 2px var(--acc)}
+.pill{display:flex;gap:9px;align-items:center;background:#1d1838;border-radius:16px;padding:5px 14px 5px 5px;white-space:nowrap;min-width:0;max-width:260px}
+.pill span{overflow:hidden;text-overflow:ellipsis}.av{width:34px;height:34px;border-radius:11px;background:var(--acc2);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+h2{font-size:18px;font-weight:600;margin:0 0 14px;letter-spacing:.01em}h2 small{color:var(--mut);font-size:13px;font-weight:400;margin-left:8px}
+.sec{color:var(--mut);font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin:22px 0 12px}
+.empty{color:var(--mut);padding:8px 0}
+.chip{display:inline-block;font-size:12px;line-height:1;padding:5px 10px;border-radius:99px;background:#2a2160;color:var(--sub);margin:0 6px 6px 0;white-space:nowrap}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block}
+@media(max-width:720px){body{padding:10px 8px}.frame{border-radius:24px;padding:10px}.pill{display:none}.search{order:5;flex-basis:100%}}
+
+.wrap{background:linear-gradient(160deg,#150f33,#241554 70%,#2a1a6a);border-radius:26px;padding:22px;margin-top:12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.stat{background:var(--card);border-radius:18px;padding:14px 16px;cursor:pointer;border:1px solid transparent}
+.stat:hover{border-color:var(--line)}.stat.on{border-color:var(--acc)}.stat b{display:block;font-size:26px;font-weight:600}.stat span{color:var(--mut);font-size:12px}
+.tools{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:0 0 14px;color:var(--mut);font-size:13px}
+.tools label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.list{display:grid;gap:10px}
+.row{background:#1f1a3f;border-radius:18px;padding:14px 16px;cursor:pointer;border:1px solid transparent}
+.row:hover{border-color:var(--line)}.row.open{border-color:var(--acc)}
+.top{display:flex;gap:12px;align-items:center}.nm{font-weight:600;overflow-wrap:anywhere;flex:1;min-width:0}
+.meta{color:var(--mut);font-size:12px;margin:2px 0 0 24px;overflow-wrap:anywhere}.chips{margin:8px 0 0 24px}
+.side{color:var(--mut);font-size:12px;text-align:right;white-space:nowrap}.side b{color:var(--tx)}
+.det{display:none;margin:12px 0 0 24px;border-top:1px solid var(--line);padding-top:12px}.row.open .det{display:block}
+.det h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:12px 0 6px;font-weight:600}
+.det div{color:var(--sub);font-size:13px;overflow-wrap:anywhere;margin:2px 0}
+.dd{color:var(--mut)}
+@media(max-width:720px){.side{display:none}.meta,.chips,.det{margin-left:0}}
+</style></head><body><div class="frame">
+<div class="bar"><div class="logo">A</div><div class="tabs"><a class="tab" href="index.html">&larr; Demo</a><a class="tab" href="dashboard-real.html">Dashboard</a><a class="tab on" href="assets-real.html">Assets</a></div><input id="q" class="search" placeholder="Filter assets by name, type, flag or tag..." autocomplete="off"><div class="pill"><div class="av">AP</div><span>Cloud: real-world Terraform</span></div></div>
+<div class="wrap"><h2>Assets <small id="count"></small></h2>
+<div class="stats" id="stats"></div>
+<div class="tools"><label><input type="checkbox" id="risky"> Only assets with findings or decoys</label><span id="hint">Click a row for connections, findings and decoys.</span></div>
+<div class="list" id="list"></div></div></div>
+<script>
+const D = {"assets": [{"id": "aws_db_instance.main[0]", "type": "aws_db_instance", "name": "main", "category": "Database", "source": "main.tf", "flags": ["public", "unencrypted"], "tags": [], "risk": "critical", "paths": 0, "findings": [{"severity": "critical", "title": "Publicly accessible database"}, {"severity": "medium", "title": "Unencrypted database"}], "links": [], "decoys": []}, {"id": "module.web.aws_iam_role.web", "type": "aws_iam_role", "name": "web", "category": "Identity", "source": "modules/web/main.tf", "flags": [], "tags": [], "risk": "high", "paths": 6, "findings": [{"severity": "high", "title": "Role chain to admin"}, {"severity": "high", "title": "Wildcard S3 read"}, {"severity": "high", "title": "Wildcard S3 read"}], "links": [{"dir": "out", "kind": "assumes", "other": "aws_iam_role.deploy", "note": ""}, {"dir": "out", "kind": "can_read", "other": "aws_s3_bucket.data[\"customer-data\"]", "note": "wildcard"}, {"dir": "out", "kind": "can_read", "other": "aws_s3_bucket.data[\"backups\"]", "note": "wildcard"}, {"dir": "in", "kind": "assumes", "other": "module.web.aws_instance.web[0]", "note": ""}, {"dir": "in", "kind": "assumes", "other": "module.web.aws_instance.web[1]", "note": ""}], "decoys": [{"name": "acme-prod-backup-admin-role", "kind": "iam_role_bait", "plant_on": false}]}, {"id": "module.web.aws_instance.web[0]", "type": "aws_instance", "name": "web", "category": "Compute", "source": "modules/web/main.tf", "flags": ["internet-facing :22"], "tags": ["Name"], "risk": "high", "paths": 3, "findings": [{"severity": "high", "title": "SSH open to the internet"}], "links": [{"dir": "in", "kind": "reaches", "other": "internet", "note": ""}, {"dir": "out", "kind": "assumes", "other": "module.web.aws_iam_role.web", "note": ""}], "decoys": [{"name": "acme-prod-svc-ci-user", "kind": "iam_user_canary", "plant_on": false}]}, {"id": "module.web.aws_instance.web[1]", "type": "aws_instance", "name": "web", "category": "Compute", "source": "modules/web/main.tf", "flags": ["internet-facing :22"], "tags": ["Name"], "risk": "high", "paths": 3, "findings": [{"severity": "high", "title": "SSH open to the internet"}], "links": [{"dir": "in", "kind": "reaches", "other": "internet", "note": ""}, {"dir": "out", "kind": "assumes", "other": "module.web.aws_iam_role.web", "note": ""}], "decoys": [{"name": "acme-prod-svc-deploy-user", "kind": "iam_user_canary", "plant_on": false}]}, {"id": "aws_iam_role.deploy", "type": "aws_iam_role", "name": "deploy", "category": "Identity", "source": "main.tf", "flags": ["admin"], "tags": [], "risk": "high", "paths": 2, "findings": [{"severity": "high", "title": "Admin IAM role"}], "links": [{"dir": "in", "kind": "assumes", "other": "module.web.aws_iam_role.web", "note": ""}], "decoys": []}, {"id": "aws_s3_bucket.data[\"backups\"]", "type": "aws_s3_bucket", "name": "data", "category": "Storage", "source": "main.tf", "flags": ["public"], "tags": ["Data", "Env"], "risk": "high", "paths": 2, "findings": [{"severity": "high", "title": "Public S3 bucket"}], "links": [{"dir": "in", "kind": "can_read", "other": "module.web.aws_iam_role.web", "note": "wildcard"}], "decoys": [{"name": "acme-prod-finance-exports", "kind": "s3_bucket_bait", "plant_on": false}]}, {"id": "aws_s3_bucket.data[\"customer-data\"]", "type": "aws_s3_bucket", "name": "data", "category": "Storage", "source": "main.tf", "flags": ["PII"], "tags": ["Data", "Env"], "risk": "none", "paths": 2, "findings": [], "links": [{"dir": "in", "kind": "can_read", "other": "module.web.aws_iam_role.web", "note": "wildcard"}], "decoys": [{"name": "acme-prod-db-backups-archive", "kind": "s3_bucket_bait", "plant_on": false}]}, {"id": "aws_iam_role_policy_attachment.deploy_admin[0]", "type": "aws_iam_role_policy_attachment", "name": "deploy_admin", "category": "Identity", "source": "main.tf", "flags": [], "tags": [], "risk": "none", "paths": 0, "findings": [], "links": [], "decoys": []}, {"id": "module.web.aws_iam_instance_profile.web", "type": "aws_iam_instance_profile", "name": "web", "category": "Identity", "source": "modules/web/main.tf", "flags": [], "tags": [], "risk": "none", "paths": 0, "findings": [], "links": [], "decoys": []}, {"id": "module.web.aws_iam_role_policy.web", "type": "aws_iam_role_policy", "name": "web", "category": "Identity", "source": "modules/web/main.tf", "flags": [], "tags": [], "risk": "none", "paths": 0, "findings": [], "links": [], "decoys": []}, {"id": "module.web.aws_security_group.web", "type": "aws_security_group", "name": "web", "category": "Network", "source": "modules/web/main.tf", "flags": [], "tags": [], "risk": "none", "paths": 0, "findings": [], "links": [], "decoys": []}], "categories": ["Compute", "Identity", "Storage", "Database", "Network", "Other"]};
+const $ = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+const COL = {critical:'var(--crit)', high:'var(--high)', medium:'var(--med)', low:'var(--low)', none:'#3a3470'};
+let cat = 'All';
+function stats() {
+  const el = document.getElementById('stats'); el.replaceChildren();
+  const cats = ['All'].concat(D.categories.filter(c => D.assets.some(a => a.category === c)));
+  cats.forEach(c => { const n = c === 'All' ? D.assets.length : D.assets.filter(a => a.category === c).length;
+    const s = $('div', 'stat' + (c === cat ? ' on' : '')); s.appendChild($('b', '', String(n))); s.appendChild($('span', '', c));
+    s.addEventListener('click', () => { cat = c; stats(); list(); }); el.appendChild(s); });
+}
+function list() {
+  const q = document.getElementById('q').value.toLowerCase(), risky = document.getElementById('risky').checked;
+  const A = D.assets.filter(a => (cat === 'All' || a.category === cat) && (!risky || a.findings.length || a.decoys.length) &&
+    (!q || JSON.stringify([a.id, a.type, a.flags, a.tags, a.source]).toLowerCase().includes(q)));
+  document.getElementById('count').textContent = A.length + ' of ' + D.assets.length;
+  const el = document.getElementById('list'); el.replaceChildren();
+  if (!A.length) el.appendChild($('div', 'empty', 'No assets match.'));
+  A.forEach(a => {
+    const r = $('div', 'row'), t = $('div', 'top');
+    const d = $('span', 'dot'); d.style.background = COL[a.risk]; d.title = a.risk === 'none' ? 'no findings' : a.risk; t.appendChild(d);
+    t.appendChild($('div', 'nm', a.id));
+    const s = $('div', 'side'); s.appendChild(document.createTextNode('on ')); s.appendChild($('b', '', String(a.paths))); s.appendChild(document.createTextNode(' path' + (a.paths === 1 ? '' : 's') + (a.decoys.length ? '  |  decoy' : ''))); t.appendChild(s);
+    r.appendChild(t);
+    r.appendChild($('div', 'meta', a.type + (a.source ? '  -  ' + a.source : '')));
+    if (a.flags.length) { const c = $('div', 'chips'); a.flags.forEach(f => c.appendChild($('span', 'chip', f))); r.appendChild(c); }
+    const det = $('div', 'det');
+    const sect = (h, items, fmt) => { if (!items.length) return; det.appendChild($('h3', '', h)); items.forEach(i => det.appendChild($('div', '', fmt(i)))); };
+    sect('Findings', a.findings, f => f.severity + ': ' + f.title);
+    sect('Decoys', a.decoys, x => (x.plant_on ? 'plant fake key: ' : 'next to this asset: ') + x.name + ' (' + x.kind + ')');
+    sect('Connections', a.links, l => (l.dir === 'out' ? '-> ' : '<- ') + l.kind + ' ' + l.other + (l.note ? '  [' + l.note + ']' : ''));
+    if (a.tags.length) { det.appendChild($('h3', '', 'Tags')); det.appendChild($('div', '', a.tags.join(', '))); }
+    if (!det.childNodes.length) det.appendChild($('div', 'dd', 'No findings, decoys or connections recorded.'));
+    r.appendChild(det);
+    r.addEventListener('click', () => r.classList.toggle('open')); el.appendChild(r);
+  });
+}
+document.getElementById('q').addEventListener('input', list); document.getElementById('risky').addEventListener('change', list);
+if (!D.assets.length) document.getElementById('hint').textContent = 'This report has no asset list. Re-run `anipot scan` to include it.';
+stats(); list();
+</script></body></html>
