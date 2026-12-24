@@ -168,14 +168,8 @@ def ingest(records: List[dict], decoy_names: List[str]) -> Dict[str, List[Event]
 CLOUD_KINDS = ("iam_user_canary", "iam_role_bait", "s3_bucket_bait", "secret_bait")
 
 
-def decoy_names_from_report(report_path: str) -> List[str]:
-    """Cloud decoy names from the report.json that `anipot scan` wrote (cloud-only, combined or
-    separate layouts; on-prem decoys are ignored)."""
-    try:
-        with open(report_path) as fh:
-            data = json.load(fh)
-    except (OSError, ValueError):
-        return []
+def decoy_names_from_report_dict(data: dict) -> List[str]:
+    """Same as decoy_names_from_report, for a report already loaded as a dict."""
     names = set()
     for part in (data.get("cloud"), data.get("combined"), data):
         if isinstance(part, dict):
@@ -183,3 +177,13 @@ def decoy_names_from_report(report_path: str) -> List[str]:
                 if isinstance(s, dict) and s.get("name") and s.get("kind", "iam_user_canary") in CLOUD_KINDS:
                     names.add(s["name"])
     return sorted(names)
+
+
+def decoy_names_from_report(report_path: str) -> List[str]:
+    """Cloud decoy names from the report.json that `anipot scan` wrote (cloud-only, combined or
+    separate layouts; on-prem decoys are ignored)."""
+    try:
+        with open(report_path) as fh:
+            return decoy_names_from_report_dict(json.load(fh))
+    except (OSError, ValueError):
+        return []

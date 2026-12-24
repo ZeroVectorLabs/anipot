@@ -1,8 +1,15 @@
-"""Rebuild the static demo site in docs/ (GitHub Pages) from the SYNTHETIC fixtures.
-Run from the project root:  .venv/bin/python scripts/build_pages.py
-Everything is generated offline; the pages make no external requests."""
+"""Rebuild the static demo site (GitHub Pages) from the SYNTHETIC fixtures.
+
+    .venv/bin/python scripts/build_pages.py [--out docs]
+
+Everything is generated offline; the pages make no external requests. Nothing here reads
+real scan output: only the lab fixtures in fixtures/."""
+import argparse
+import contextlib
+import io
 import json
 import os
+import re
 import sys
 import tempfile
 
@@ -16,60 +23,135 @@ from anipot.replay import render_html                                # noqa: E40
 from anipot.timeline import build_timeline                           # noqa: E402
 from anipot.timeline_html import render_timeline_html                # noqa: E402
 
-DOCS = os.path.join(ROOT, "docs")
 FX = os.path.join(ROOT, "fixtures")
 
-INDEX = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Anipot - AI-assisted deception planning</title><style>
-body{margin:0;min-height:100vh;color:#f1eefc;font:16px/1.55 "Avenir Next",-apple-system,Segoe UI,Roboto,sans-serif;padding:40px 20px;
+SCENARIOS = [  # (slug, fixture folder, title, blurb)
+    ("hybrid", "hybrid", "Hybrid: data center + cloud",
+     "The cloud side is not internet-facing. The only way in is through the data center, so neither scan alone finds the path."),
+    ("lab", "lab", "Cloud: one weak AWS account",
+     "A single Terraform file with an exposed server, an admin role chain, a public bucket and a public database."),
+    ("real", "real", "Cloud: real-world Terraform",
+     "Variables, tfvars, count, for_each and a local module. Shows the expansion layer on code that is not a flat file."),
+    ("onprem", "onprem", "On-prem: flat network",
+     "An nmap/CSV inventory with a DMZ web server, a jump host, a file server with PII and a domain controller."),
+]
+
+CSS = """body{margin:0;min-height:100vh;color:#f1eefc;font:16px/1.6 "Avenir Next",-apple-system,Segoe UI,Roboto,sans-serif;padding:40px 20px;
 background:radial-gradient(1200px 700px at 8% 0,#6a2cf0 0,transparent 60%),radial-gradient(900px 700px at 100% 100%,#3a1a8f 0,transparent 55%),#1a0b4a}
-main{max-width:860px;margin:auto;background:#0b0818;border-radius:36px;padding:44px;box-shadow:0 30px 80px #0008}
-h1{font-size:40px;margin:0 0 6px}p{color:#cfc9ea}.tag{color:#8f88b5}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:26px 0}
+main{max-width:900px;margin:auto;background:#0b0818;border-radius:36px;padding:44px;box-shadow:0 30px 80px #0008}
+h1{font-size:40px;margin:0 0 6px}h2{font-size:22px;margin:30px 0 8px}p,li{color:#cfc9ea}.tag{color:#8f88b5}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:22px 0}
 a.c{display:block;background:#1a1340;border-radius:22px;padding:20px;color:#f1eefc;text-decoration:none;border:1px solid #2f2766}
 a.c:hover{border-color:#7b4cff}a.c b{display:block;font-size:18px;margin-bottom:4px}a.c span{color:#8f88b5;font-size:13px}
-.note{background:#1f1a1f;border-radius:18px;padding:14px 18px;font-size:14px;color:#cfc9ea}
-code{background:#1a1340;padding:2px 7px;border-radius:8px}</style></head><body><main>
-<h1>Anipot</h1><div class="tag">Scan your environment. Find the weak spots. Plant decoys where attackers will actually walk.</div>
-<p>Anipot reads Terraform and on-prem network inventories, works out attack paths (including ones that cross from the data center into the cloud),
-plans honeypot decoys on those paths, and turns decoy hits from CloudTrail and OpenCanary logs into a single attacker timeline with a cautious
-"likely AI agent" signal. It never deploys anything and never contacts your systems.</p>
-<div class="grid">
-<a class="c" href="dashboard.html"><b>Scan dashboard</b><span>Hybrid lab: findings, exposure score, top attack paths, planned decoys</span></a>
-<a class="c" href="timeline.html"><b>Attacker timeline</b><span>One chain linked across on-prem and cloud, with the evidence for the link</span></a>
-<a class="c" href="replay.html"><b>Session replay</b><span>Step-by-step replay of one session with the AI-agent signal evidence</span></a></div>
-<div class="note"><b>Demo data is synthetic.</b> Everything on these pages was generated from the lab fixtures in the repository, not from real systems or real attackers.
-AI-agent verdicts are weak, probabilistic evidence and are capped at 90% confidence. Regenerate with <code>python scripts/build_pages.py</code>.</div>
-</main></body></html>
+.note{background:#1f1a1f;border-radius:18px;padding:14px 18px;font-size:14px;color:#cfc9ea;margin:18px 0}
+code{background:#1a1340;padding:2px 7px;border-radius:8px}a{color:#9a78ff}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:14px 0}
+.step{flex:1 1 150px;background:#1a1340;border:1px solid #2f2766;border-radius:18px;padding:14px}.step b{display:block;margin-bottom:4px}
+.step span{font-size:13px;color:#8f88b5}.arrow{align-self:center;color:#7b4cff;font-size:22px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px 10px;border-bottom:1px solid #2f2766;text-align:left;vertical-align:top}th{color:#8f88b5;font-weight:600}
 """
 
+BACK = ('<style>body{padding-top:58px!important}</style><a href="index.html" style="position:absolute;top:14px;left:16px;z-index:9;background:#1a1340;color:#f1eefc;'
+        'border:1px solid #2f2766;border-radius:99px;padding:6px 14px;font:13px -apple-system,Segoe UI,sans-serif;'
+        'text-decoration:none">&larr; Anipot demo</a>')
 
-def main():
-    os.makedirs(DOCS, exist_ok=True)
-    with tempfile.TemporaryDirectory() as tmp:
-        scan_out = os.path.join(tmp, "scan")
-        cli.main(["scan", os.path.join(FX, "hybrid"), "--out", scan_out])
-        report = json.load(open(os.path.join(scan_out, "report.json")))
-    with open(os.path.join(DOCS, "dashboard.html"), "w") as fh:
-        fh.write(render_dashboard(report, "hybrid lab"))
 
+def page(title: str, body: str) -> str:
+    return ('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            '<title>%s</title><style>%s</style></head><body>%s<main>%s</main></body></html>' % (title, CSS, BACK, body))
+
+
+def with_back(html: str) -> str:
+    """Insert the back link right after <body> of a generated page."""
+    return re.sub(r"<body>", "<body>" + BACK, html, count=1)
+
+
+def index() -> str:
+    cards = "".join('<a class="c" href="dashboard-%s.html"><b>%s</b><span>%s</span></a>' % (s, t, b)
+                    for s, _, t, b in SCENARIOS)
+    return page("Anipot - AI-assisted deception planning", """
+<h1>Anipot</h1><div class="tag">Scan your environment. Find the weak spots. Plant decoys where attackers will actually walk.</div>
+<p>Anipot reads Terraform and on-prem network inventories, works out attack paths (including ones that cross from the data center
+into the cloud), plans honeypot decoys on those paths, and turns decoy hits from CloudTrail and OpenCanary logs into one attacker
+timeline with a cautious &ldquo;likely AI agent&rdquo; signal. It never deploys anything and never contacts your systems.</p>
+<h2>Scan results (four lab environments)</h2><div class="grid">%s</div>
+<h2>When a decoy is touched</h2><div class="grid">
+<a class="c" href="timeline.html"><b>Attacker timeline</b><span>One chain linked across on-prem and cloud, with the evidence for the link</span></a>
+<a class="c" href="replay.html"><b>Session replay</b><span>Step-by-step replay of one session with the AI-agent signal evidence</span></a></div>
+<h2>Learn more</h2><div class="grid">
+<a class="c" href="how-it-works.html"><b>How it works</b><span>The pipeline, the inputs, the safety model</span></a>
+<a class="c" href="limits.html"><b>What it does not do</b><span>Honest limits, including how weak the AI-agent signal is</span></a></div>
+<div class="note"><b>Demo data is synthetic.</b> Everything on these pages was generated from the lab fixtures in the repository, not from real
+systems or real attackers. Regenerate with <code>python scripts/build_pages.py</code>.</div>""" % cards)
+
+
+def how_it_works() -> str:
+    return page("How Anipot works", """
+<h1>How it works</h1><div class="tag">Read-only from input to output. A human deploys.</div>
+<div class="flow"><div class="step"><b>1 Parse</b><span>Terraform (variables, count, for_each, local modules) and nmap/CSV inventories become a graph</span></div><div class="arrow">&rarr;</div>
+<div class="step"><b>2 Combine</b><span>Cloud and on-prem graphs merge; cross-boundary links are labelled</span></div><div class="arrow">&rarr;</div>
+<div class="step"><b>3 Analyse</b><span>Findings and ranked attack paths to crown jewels</span></div><div class="arrow">&rarr;</div>
+<div class="step"><b>4 Plan decoys</b><span>Next to path nodes; boundary canaries on hosts holding cloud keys</span></div><div class="arrow">&rarr;</div>
+<div class="step"><b>5 Watch</b><span>CloudTrail + OpenCanary hits become a linked timeline and a verdict</span></div></div>
+<h2>Cross-boundary links</h2>
+<p>A path such as <code>internet &rarr; DMZ web &rarr; jump host &rarr; CI server &rarr; admin IAM role</code> only exists when both worlds are in one graph.
+Links come from an optional <code>links.json</code>, from hosts tagged <code>aws-role=&lt;role&gt;</code>, and from VPN or Direct Connect resources
+(gated by security groups). Every inferred link is labelled and printed for review, and <code>--no-infer-links</code> removes them all.</p>
+<h2>Boundary canaries</h2>
+<p>A host that really holds cloud credentials gets a fake AWS key to plant on it. If that key ever shows up in CloudTrail, that host was looted.</p>
+<h2>The timeline</h2>
+<p>Sessions from CloudTrail and OpenCanary are linked only on evidence: the same source IP, or a boundary-canary key plus a nearby on-prem decoy hit.
+Sessions without evidence stay separate; nothing is merged because two events were close in time.</p>
+<h2>Safety model</h2><ul>
+<li>It reads files you give it and writes files for you to review. It never runs <code>terraform apply</code>, never calls AWS and never scans your network.</li>
+<li>Decoys carry no real permissions, no real secrets and no real ARNs. Deploy them in an isolated account or VLAN.</li>
+<li>Event text from logs is treated as hostile. The pages never insert it as markup.</li>
+<li>Attempted passwords in OpenCanary logs are never stored, only their length.</li></ul>
+<div class="note">Source and commands: <a href="https://github.com/ZeroVectorLabs/anipot">github.com/ZeroVectorLabs/anipot</a></div>""")
+
+
+def limits() -> str:
+    rows = [("Deployment", "Anipot never deploys. The generated Terraform has not been run through terraform validate/plan or applied to a real AWS account; it only passes Anipot's own safety checks."),
+            ("AI-agent verdict", "About 20 weak signals combined; confidence capped at 90%. A human can be fast and an agent can be slow or made to look human. The weights are hand-set and have not been calibrated on real attacker data. Fewer than 5 events returns 'unknown'."),
+            ("Log sources", "CloudTrail has 1-second timestamps and arrives late. OpenCanary is low-interaction (logins and probes, no typed commands) and has no session id, so sessions are grouped by source IP."),
+            ("Cross-source links", "The strong link is the same source IP. Attackers behind VPNs or proxies change IP between stages; then only the weaker boundary-canary rule applies."),
+            ("Clouds and formats", "AWS only. Terraform dynamic blocks, data sources and remote modules are not expanded. No Kubernetes. Reads log files; there is no live stream."),
+            ("Reachability", "On-prem firewall rules are not modelled, so cloud-to-on-prem reachability through a VPN is assumed. It is labelled as inferred."),
+            ("Scores and labels", "The dashboard exposure score and the MITRE technique labels are heuristics, not standard metrics or forensic findings."),
+            ("Tested on", "Small synthetic labs only, never real infrastructure or real attackers.")]
+    body = "".join("<tr><th>%s</th><td>%s</td></tr>" % (a, b) for a, b in rows)
+    return page("What Anipot does not do", '<h1>What it does not do</h1><div class="tag">Read this before relying on it.</div>'
+                '<table>%s</table><div class="note">Anipot is a defensive tool: use it only on environments you own or are authorized to assess.</div>' % body)
+
+
+def build(out: str) -> list:
+    os.makedirs(out, exist_ok=True)
+    write = lambda name, html: open(os.path.join(out, name), "w").write(html)
+    reports = {}
+    for slug, folder, title, _ in SCENARIOS:
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            cli.main(["scan", os.path.join(FX, folder), "--out", tmp])
+            reports[slug] = json.load(open(os.path.join(tmp, "report.json")))
+        write("dashboard-%s.html" % slug, with_back(render_dashboard(reports[slug], title)))
+    write("dashboard.html", with_back(render_dashboard(reports["hybrid"], "Hybrid lab")))   # keep the old URL working
+
+    report = reports["hybrid"]
     cloud = cloudtrail.ingest(cloudtrail.load_records(os.path.join(FX, "timeline", "cloudtrail.json")),
-                              cloudtrail.decoy_names_from_report_obj(report) if hasattr(
-                                  cloudtrail, "decoy_names_from_report_obj") else ["acme-prod-svc-automation-user"])
+                              cloudtrail.decoy_names_from_report_dict(report))
     onprem = opencanary.ingest(opencanary.load_records(os.path.join(FX, "timeline", "opencanary.log")))
-    tl = build_timeline(cloud, onprem, report)
-    with open(os.path.join(DOCS, "timeline.html"), "w") as fh:
-        fh.write(render_timeline_html(tl))
+    write("timeline.html", with_back(render_timeline_html(build_timeline(cloud, onprem, report))))
 
     events = [Event(**e) for e in json.load(open(os.path.join(FX, "sample_session.json")))]
     paths = [AttackPath(**p) for p in report.get("paths", [])]
-    with open(os.path.join(DOCS, "replay.html"), "w") as fh:
-        fh.write(render_html(events, paths, score_session(events)))
-    with open(os.path.join(DOCS, "index.html"), "w") as fh:
-        fh.write(INDEX)
-    open(os.path.join(DOCS, ".nojekyll"), "w").close()
-    print("docs/ rebuilt:", ", ".join(sorted(os.listdir(DOCS))))
+    write("replay.html", with_back(render_html(events, paths, score_session(events))))
+    write("index.html", index())
+    write("how-it-works.html", how_it_works())
+    write("limits.html", limits())
+    open(os.path.join(out, ".nojekyll"), "w").close()
+    return sorted(os.listdir(out))
 
 
 if __name__ == "__main__":
-    main()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=os.path.join(ROOT, "docs"))
+    print("built:", ", ".join(build(ap.parse_args().out)))

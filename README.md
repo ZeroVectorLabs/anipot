@@ -16,7 +16,7 @@ Needs Python 3.9+.
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt -r requirements-dev.txt
-.venv/bin/python -m pytest -q                       # 58 tests
+.venv/bin/python -m pytest -q                       # 62 tests
 
 # 1. Scan the hybrid lab (Terraform + on-prem inventory) -> findings, attack paths, decoys, dashboard
 .venv/bin/python -m anipot scan fixtures/hybrid --out out
@@ -115,7 +115,8 @@ client fingerprints) into a score. **It is evidence, not proof:**
 
 ## GitHub Pages demo
 
-`docs/` is a static demo built from the **synthetic** fixtures (no real data). Rebuild it with:
+`docs/` is a static demo built from the **synthetic** fixtures (no real data): a dashboard per lab environment, the attacker
+timeline, a session replay, and "how it works" and "what it does not do" pages. Rebuild it with:
 
 ```bash
 .venv/bin/python scripts/build_pages.py
@@ -140,7 +141,8 @@ anipot/
   cli.py models.py
 fixtures/                   synthetic lab environments and logs
 tests/                      pytest suite
-docs/                       static demo site (GitHub Pages)
+docs/                       static demo site (GitHub Pages), built by scripts/build_pages.py
+.github/workflows/          CI: runs the tests on Python 3.9 and 3.12
 DESIGN.md                   original MVP design notes
 ```
 

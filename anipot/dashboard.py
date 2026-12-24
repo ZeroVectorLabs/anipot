@@ -64,7 +64,8 @@ body{margin:0;min-height:100vh;color:var(--tx);font:14px/1.45 "Avenir Next",-app
 .logo{width:42px;height:42px;border-radius:14px;background:#0b0818;display:grid;place-items:center;font-weight:800;color:#fff}
 .search{flex:1;background:#1d1838;border-radius:16px;border:0;color:var(--tx);padding:13px 18px;font:inherit;outline:none}
 .search::placeholder{color:var(--mut)}
-.pill{display:flex;gap:10px;align-items:center;background:#1d1838;border-radius:18px;padding:6px 14px 6px 6px;white-space:nowrap}
+.pill{display:flex;gap:10px;align-items:center;background:#1d1838;border-radius:18px;padding:6px 14px 6px 6px;white-space:nowrap;min-width:0;max-width:42%}
+.pill span{overflow:hidden;text-overflow:ellipsis}.search{min-width:0}
 .av{width:38px;height:38px;border-radius:12px;background:var(--acc2);display:grid;place-items:center;font-weight:700}
 .grid{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-top:14px}
 .left{background:linear-gradient(160deg,#150f33,#241554 70%,#2a1a6a);border-radius:30px;padding:26px}

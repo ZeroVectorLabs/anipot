@@ -1,0 +1,35 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>How Anipot works</title><style>body{margin:0;min-height:100vh;color:#f1eefc;font:16px/1.6 "Avenir Next",-apple-system,Segoe UI,Roboto,sans-serif;padding:40px 20px;
+background:radial-gradient(1200px 700px at 8% 0,#6a2cf0 0,transparent 60%),radial-gradient(900px 700px at 100% 100%,#3a1a8f 0,transparent 55%),#1a0b4a}
+main{max-width:900px;margin:auto;background:#0b0818;border-radius:36px;padding:44px;box-shadow:0 30px 80px #0008}
+h1{font-size:40px;margin:0 0 6px}h2{font-size:22px;margin:30px 0 8px}p,li{color:#cfc9ea}.tag{color:#8f88b5}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:22px 0}
+a.c{display:block;background:#1a1340;border-radius:22px;padding:20px;color:#f1eefc;text-decoration:none;border:1px solid #2f2766}
+a.c:hover{border-color:#7b4cff}a.c b{display:block;font-size:18px;margin-bottom:4px}a.c span{color:#8f88b5;font-size:13px}
+.note{background:#1f1a1f;border-radius:18px;padding:14px 18px;font-size:14px;color:#cfc9ea;margin:18px 0}
+code{background:#1a1340;padding:2px 7px;border-radius:8px}a{color:#9a78ff}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:14px 0}
+.step{flex:1 1 150px;background:#1a1340;border:1px solid #2f2766;border-radius:18px;padding:14px}.step b{display:block;margin-bottom:4px}
+.step span{font-size:13px;color:#8f88b5}.arrow{align-self:center;color:#7b4cff;font-size:22px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px 10px;border-bottom:1px solid #2f2766;text-align:left;vertical-align:top}th{color:#8f88b5;font-weight:600}
+</style></head><body><style>body{padding-top:58px!important}</style><a href="index.html" style="position:absolute;top:14px;left:16px;z-index:9;background:#1a1340;color:#f1eefc;border:1px solid #2f2766;border-radius:99px;padding:6px 14px;font:13px -apple-system,Segoe UI,sans-serif;text-decoration:none">&larr; Anipot demo</a><main>
+<h1>How it works</h1><div class="tag">Read-only from input to output. A human deploys.</div>
+<div class="flow"><div class="step"><b>1 Parse</b><span>Terraform (variables, count, for_each, local modules) and nmap/CSV inventories become a graph</span></div><div class="arrow">&rarr;</div>
+<div class="step"><b>2 Combine</b><span>Cloud and on-prem graphs merge; cross-boundary links are labelled</span></div><div class="arrow">&rarr;</div>
+<div class="step"><b>3 Analyse</b><span>Findings and ranked attack paths to crown jewels</span></div><div class="arrow">&rarr;</div>
+<div class="step"><b>4 Plan decoys</b><span>Next to path nodes; boundary canaries on hosts holding cloud keys</span></div><div class="arrow">&rarr;</div>
+<div class="step"><b>5 Watch</b><span>CloudTrail + OpenCanary hits become a linked timeline and a verdict</span></div></div>
+<h2>Cross-boundary links</h2>
+<p>A path such as <code>internet &rarr; DMZ web &rarr; jump host &rarr; CI server &rarr; admin IAM role</code> only exists when both worlds are in one graph.
+Links come from an optional <code>links.json</code>, from hosts tagged <code>aws-role=&lt;role&gt;</code>, and from VPN or Direct Connect resources
+(gated by security groups). Every inferred link is labelled and printed for review, and <code>--no-infer-links</code> removes them all.</p>
+<h2>Boundary canaries</h2>
+<p>A host that really holds cloud credentials gets a fake AWS key to plant on it. If that key ever shows up in CloudTrail, that host was looted.</p>
+<h2>The timeline</h2>
+<p>Sessions from CloudTrail and OpenCanary are linked only on evidence: the same source IP, or a boundary-canary key plus a nearby on-prem decoy hit.
+Sessions without evidence stay separate; nothing is merged because two events were close in time.</p>
+<h2>Safety model</h2><ul>
+<li>It reads files you give it and writes files for you to review. It never runs <code>terraform apply</code>, never calls AWS and never scans your network.</li>
+<li>Decoys carry no real permissions, no real secrets and no real ARNs. Deploy them in an isolated account or VLAN.</li>
+<li>Event text from logs is treated as hostile. The pages never insert it as markup.</li>
+<li>Attempted passwords in OpenCanary logs are never stored, only their length.</li></ul>
+<div class="note">Source and commands: <a href="https://github.com/ZeroVectorLabs/anipot">github.com/ZeroVectorLabs/anipot</a></div></main></body></html>
