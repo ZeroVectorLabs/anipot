@@ -19,6 +19,8 @@ from anipot import cli, cloudtrail, opencanary                       # noqa: E40
 from anipot.agent_detect import score_session                        # noqa: E402
 from anipot.assets_page import render_assets                         # noqa: E402
 from anipot.dashboard import render_dashboard                        # noqa: E402
+from anipot.investigate import build_cases                           # noqa: E402
+from anipot.investigation_page import render_investigation          # noqa: E402
 from anipot.models import AttackPath, Event                          # noqa: E402
 from anipot.replay import render_html                                # noqa: E402
 from anipot.timeline import build_timeline                           # noqa: E402
@@ -78,6 +80,7 @@ timeline with a cautious &ldquo;likely AI agent&rdquo; signal. It never deploys 
 <h2>Scan results (four lab environments)</h2><div class="grid">%s</div>
 <h2>When a decoy is touched</h2><div class="grid">
 <a class="c" href="timeline.html"><b>Attacker timeline</b><span>One chain linked across on-prem and cloud, with the evidence for the link</span></a>
+<a class="c" href="investigation.html"><b>Investigation</b><span>A case file per attacker: IPs, keys, clients, what they touched, and a remediation checklist</span></a>
 <a class="c" href="replay.html"><b>Session replay</b><span>Step-by-step replay of one session with the AI-agent signal evidence</span></a></div>
 <h2>Learn more</h2><div class="grid">
 <a class="c" href="how-it-works.html"><b>How it works</b><span>The pipeline, the inputs, the safety model</span></a>
@@ -105,6 +108,7 @@ Links come from an optional <code>links.json</code>, from hosts tagged <code>aws
 Sessions without evidence stay separate; nothing is merged because two events were close in time.</p>
 <h2>Safety model</h2><ul>
 <li>It reads files you give it and writes files for you to review. It never runs <code>terraform apply</code>, never calls AWS and never scans your network.</li>
+<li>The investigation page&rsquo;s remediation checklist is advice only. Anipot runs none of it, and every value copied into a suggested command is validated first.</li>
 <li>Decoys carry no real permissions, no real secrets and no real ARNs. Deploy them in an isolated account or VLAN.</li>
 <li>Event text from logs is treated as hostile. The pages never insert it as markup.</li>
 <li>Attempted passwords in OpenCanary logs are never stored, only their length.</li></ul>
@@ -134,16 +138,21 @@ def build(out: str) -> list:
             cli.main(["scan", os.path.join(FX, folder), "--out", tmp])
             reports[slug] = json.load(open(os.path.join(tmp, "report.json")))
         nav = {"demo": "index.html", "dashboard": "dashboard-%s.html" % slug, "assets": "assets-%s.html" % slug}
+        if slug == "hybrid":                      # the only lab that has demo attacker logs
+            nav["investigation"] = "investigation.html"
         write("dashboard-%s.html" % slug, render_dashboard(reports[slug], title, nav))
         write("assets-%s.html" % slug, render_assets(reports[slug], title, nav))
-    nav = {"demo": "index.html", "dashboard": "dashboard.html", "assets": "assets-hybrid.html"}
+    nav = {"demo": "index.html", "dashboard": "dashboard.html", "assets": "assets-hybrid.html", "investigation": "investigation.html"}
     write("dashboard.html", render_dashboard(reports["hybrid"], "Hybrid lab", nav))     # keep the old URL working
 
     report = reports["hybrid"]
     cloud = cloudtrail.ingest(cloudtrail.load_records(os.path.join(FX, "timeline", "cloudtrail.json")),
                               cloudtrail.decoy_names_from_report_dict(report))
     onprem = opencanary.ingest(opencanary.load_records(os.path.join(FX, "timeline", "opencanary.log")))
-    write("timeline.html", with_back(render_timeline_html(build_timeline(cloud, onprem, report))))
+    tl = build_timeline(cloud, onprem, report)
+    write("timeline.html", with_back(render_timeline_html(tl)))
+    inav = {"demo": "index.html", "dashboard": "dashboard-hybrid.html", "assets": "assets-hybrid.html", "investigation": "investigation.html"}
+    write("investigation.html", render_investigation(build_cases(cloud, onprem, tl, report), "Hybrid lab", inav, tl["notes"]))
 
     events = [Event(**e) for e in json.load(open(os.path.join(FX, "sample_session.json")))]
     paths = [AttackPath(**p) for p in report.get("paths", [])]

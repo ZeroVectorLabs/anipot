@@ -27,11 +27,11 @@ h2{font-size:18px;font-weight:600;margin:0 0 14px;letter-spacing:.01em}h2 small{
 
 
 def topbar(active: str, nav: dict, title: str, placeholder: str) -> str:
-    """nav keys: dashboard, assets (hrefs), optional demo (href for a '<- Demo' tab)."""
+    """nav keys: dashboard, assets, investigation (hrefs), optional demo (href for a '<- Demo' tab)."""
     tabs = []
     if nav.get("demo"):
         tabs.append('<a class="tab" href="%s">&larr; Demo</a>' % html.escape(nav["demo"], quote=True))
-    for key, label in (("dashboard", "Dashboard"), ("assets", "Assets")):
+    for key, label in (("dashboard", "Dashboard"), ("assets", "Assets"), ("investigation", "Investigation")):
         if nav.get(key):
             tabs.append('<a class="tab%s" href="%s">%s</a>' % (" on" if key == active else "",
                                                                html.escape(nav[key], quote=True), label))

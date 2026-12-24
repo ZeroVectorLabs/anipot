@@ -4,7 +4,7 @@ import build_pages
 
 EXPECTED = {"index.html", "how-it-works.html", "limits.html", "timeline.html", "replay.html", "dashboard.html",
             "dashboard-hybrid.html", "dashboard-lab.html", "dashboard-real.html", "dashboard-onprem.html",
-            "assets-hybrid.html", "assets-lab.html", "assets-real.html", "assets-onprem.html", ".nojekyll"}
+            "investigation.html", "assets-hybrid.html", "assets-lab.html", "assets-real.html", "assets-onprem.html", ".nojekyll"}
 
 
 def test_site_builds_every_page(tmp_path):

@@ -72,7 +72,9 @@ def _decoy_index(report: Optional[dict]) -> Dict[str, dict]:
 def _adjacent(report: Optional[dict], node: str) -> Set[str]:
     """`node` plus its neighbours on any attack path in the report."""
     near = {node}
-    paths = (report or {}).get("paths") or []
+    rep = report or {}
+    paths = rep.get("paths") or (rep.get("combined") or {}).get("paths") or \
+        (rep.get("cloud") or {}).get("paths") or (rep.get("onprem") or {}).get("paths") or []
     for p in paths:
         nodes = p.get("nodes") if isinstance(p, dict) else None
         if nodes and node in nodes:

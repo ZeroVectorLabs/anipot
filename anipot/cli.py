@@ -84,7 +84,12 @@ def _scan_combined(args):
 def _write_pages(report, out_dir, dash="dashboard.html", assets="assets.html", title=""):
     """Dashboard + Assets pages next to each other, linked by the top-bar tabs."""
     from .dashboard import render_dashboard
-    nav = {"dashboard": dash, "assets": assets}
+    nav = {"dashboard": dash, "assets": assets, "investigation": "investigation.html"}
+    inv = os.path.join(out_dir, "investigation.html")
+    if not os.path.exists(inv):       # never overwrite a real investigation with the empty placeholder
+        from .investigation_page import render_investigation
+        with open(inv, "w") as fh:
+            fh.write(render_investigation([], title, nav))
     with open(os.path.join(out_dir, dash), "w") as fh:
         fh.write(render_dashboard(report, title, nav))
     with open(os.path.join(out_dir, assets), "w") as fh:
@@ -256,11 +261,9 @@ def cmd_ingest_canary(args):
     return 0
 
 
-def cmd_timeline(args):
-    """CloudTrail + OpenCanary -> one evidence-linked attacker timeline (JSON + HTML)."""
+def _load_sessions(args):
+    """Shared by `timeline` and `investigate`: CloudTrail + OpenCanary logs -> (cloud, onprem, report) or an int exit code."""
     from . import cloudtrail, opencanary
-    from .timeline import build_timeline, summarize
-    from .timeline_html import render_timeline_html
     report = None
     if args.report:
         try:
@@ -279,6 +282,17 @@ def cmd_timeline(args):
     if args.opencanary:
         onprem = opencanary.ingest(opencanary.load_records(args.opencanary), sorted(set(o_names)) or None,
                                    gap_seconds=args.gap_minutes * 60)
+    return cloud, onprem, report
+
+
+def cmd_timeline(args):
+    """CloudTrail + OpenCanary -> one evidence-linked attacker timeline (JSON + HTML)."""
+    from .timeline import build_timeline, summarize
+    from .timeline_html import render_timeline_html
+    loaded = _load_sessions(args)
+    if isinstance(loaded, int):
+        return loaded
+    cloud, onprem, report = loaded
     if not cloud and not onprem:
         print("No decoy-touching sessions found. Give --cloudtrail and/or --opencanary logs.")
         return 0
@@ -293,6 +307,43 @@ def cmd_timeline(args):
     print(f"-> {args.out}/timeline.html and timeline.json")
     for n in tl["notes"]:
         print("Note:", n)
+    return 0
+
+
+def _investigation_nav(out_dir):
+    nav = {"investigation": "investigation.html"}
+    for key in ("dashboard", "assets"):
+        if os.path.exists(os.path.join(out_dir, key + ".html")):
+            nav[key] = key + ".html"
+    return nav
+
+
+def cmd_investigate(args):
+    """Decoy hits -> one case file per attacker (who, what, when, what next) with a remediation checklist."""
+    from .investigate import build_cases
+    from .investigation_page import render_investigation
+    from .timeline import build_timeline
+    loaded = _load_sessions(args)
+    if isinstance(loaded, int):
+        return loaded
+    cloud, onprem, report = loaded
+    tl = build_timeline(cloud, onprem, report, window_hours=args.window_hours) if (cloud or onprem) else {"chains": [], "notes": []}
+    cases = build_cases(cloud, onprem, tl, report)
+    os.makedirs(args.out, exist_ok=True)
+    with open(os.path.join(args.out, "cases.json"), "w") as fh:
+        json.dump(cases, fh, indent=1)
+    with open(os.path.join(args.out, "investigation.html"), "w") as fh:
+        fh.write(render_investigation(cases, "", _investigation_nav(args.out), tl.get("notes")))
+    if not cases:
+        print("No decoy-touching sessions found: nothing to investigate. Give --cloudtrail and/or --opencanary logs.")
+    for c in cases:
+        print("%s [%s] %s" % (c["id"], c["severity"].upper(), c["title"]))
+        a = c["actor"]
+        print("   source IPs: %s" % (", ".join(r["ip"] for r in a["ips"]) or "unknown"))
+        print("   cloud identities: %s" % (", ".join(i["access_key"] for i in a["cloud_identities"]) or "none"))
+        print("   touched: %s" % ", ".join(t["decoy"] for t in c["touched"]))
+        print("   %d remediation steps (suggestions only, none are run)" % len(c["remediation"]))
+    print(f"-> {args.out}/investigation.html and cases.json")
     return 0
 
 
@@ -327,6 +378,13 @@ def main(argv=None):
     t.add_argument("--decoy", action="append", help="decoy name to keep (repeatable)")
     t.add_argument("--gap-minutes", type=float, default=30); t.add_argument("--window-hours", type=float, default=24)
     t.add_argument("--out", default="anipot_timeline"); t.set_defaults(fn=cmd_timeline)
+    i = sub.add_parser("investigate", help="decoy hits -> case file per attacker + remediation checklist (suggestions only)")
+    i.add_argument("--cloudtrail", help="CloudTrail file or folder")
+    i.add_argument("--opencanary", help="OpenCanary log file or folder")
+    i.add_argument("--report", help="report.json from `anipot scan` (decoy names, paths, boundary canaries)")
+    i.add_argument("--decoy", action="append", help="decoy name to keep (repeatable)")
+    i.add_argument("--gap-minutes", type=float, default=30); i.add_argument("--window-hours", type=float, default=24)
+    i.add_argument("--out", default="anipot_investigation"); i.set_defaults(fn=cmd_investigate)
     d = sub.add_parser("dashboard", help="report.json -> dashboard.html")
     d.add_argument("report"); d.add_argument("--out", default="dashboard.html"); d.set_defaults(fn=cmd_dashboard)
     a = p.parse_args(argv)

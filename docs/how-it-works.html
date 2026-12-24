@@ -29,6 +29,7 @@ Links come from an optional <code>links.json</code>, from hosts tagged <code>aws
 Sessions without evidence stay separate; nothing is merged because two events were close in time.</p>
 <h2>Safety model</h2><ul>
 <li>It reads files you give it and writes files for you to review. It never runs <code>terraform apply</code>, never calls AWS and never scans your network.</li>
+<li>The investigation page&rsquo;s remediation checklist is advice only. Anipot runs none of it, and every value copied into a suggested command is validated first.</li>
 <li>Decoys carry no real permissions, no real secrets and no real ARNs. Deploy them in an isolated account or VLAN.</li>
 <li>Event text from logs is treated as hostile. The pages never insert it as markup.</li>
 <li>Attempted passwords in OpenCanary logs are never stored, only their length.</li></ul>
