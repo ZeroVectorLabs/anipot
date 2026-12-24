@@ -144,6 +144,6 @@ docs/                       static demo site (GitHub Pages)
 DESIGN.md                   original MVP design notes
 ```
 
-## Contributing and license
+## License
 
-No license file is included yet. Choose one before accepting contributions or making the repository public.
+[MIT](LICENSE). Anipot is a defensive tool: use it only on environments you own or are authorized to assess.
