@@ -124,6 +124,7 @@ class _Parser:
         self.name_index: Dict[str, str] = {}   # literal name/bucket/identifier -> asset id
         self.seen_edges = set()
         self.base_index: Dict[str, List[str]] = {}   # 'type.name' -> instance ids
+        self.collisions = 0                          # same resource id seen twice (different folders)
 
     # -- reference resolution
     def resolve(self, value: Any) -> List[str]:
@@ -169,6 +170,8 @@ class _Parser:
         tags = attrs.get("tags") if isinstance(attrs.get("tags"), dict) else {}
         tags = {str(k): str(scalar(v)) for k, v in tags.items()}
         a = Asset(id=r.id, type=r.rtype, name=r.rname, attrs=attrs, tags=tags, source_file=r.source_file)
+        if r.id in self.g.assets:
+            self.collisions += 1
         self.g.add_asset(a)
         self.base_index.setdefault("%s%s.%s" % (r.prefix, r.rtype, r.rname), []).append(a.id)
         for key in ("name", "bucket", "identifier"):
@@ -331,6 +334,12 @@ def parse_folder_with_warnings(path: str):
             resources, _ = expand_dir(d, path, warnings=warnings)
             for r in resources:
                 p.add_resource(r)
+        if len(roots) > 1:
+            warnings.append(
+                "%d separate Terraform folders were merged into ONE environment%s. Resources with the same name "
+                "overwrite each other and cross-folder attack paths are not real. Scan one environment per run "
+                "(point Anipot at that folder only)."
+                % (len(roots), " (%d same-named resources collided)" % p.collisions if p.collisions else ""))
         p.build()
     except Exception as exc:                      # lenient by design
         warnings.append("parse error: %s" % exc)

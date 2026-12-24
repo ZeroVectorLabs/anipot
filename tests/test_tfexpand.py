@@ -74,3 +74,13 @@ def test_module_cycle_and_missing_dir_do_not_crash(tmp_path):
         'resource "aws_s3_bucket" "b" { bucket = "x" }\n')
     g, warnings = parse_folder_with_warnings(str(tmp_path))
     assert "aws_s3_bucket.b" in g.assets and warnings
+
+
+def test_warns_when_unrelated_folders_are_merged(tmp_path):
+    for n in ("envA", "envB"):
+        (tmp_path / n).mkdir()
+        (tmp_path / n / "main.tf").write_text('resource "aws_s3_bucket" "b" { bucket = "x" }\n')
+    g, warnings = parse_folder_with_warnings(str(tmp_path))
+    assert any("2 separate Terraform folders" in w and "collided" in w for w in warnings)
+    _, ok = parse_folder_with_warnings(str(tmp_path / "envA"))
+    assert not any("separate Terraform folders" in w for w in ok)       # one environment: no warning
