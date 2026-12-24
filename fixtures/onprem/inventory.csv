@@ -1,0 +1,11 @@
+hostname,ip,os,role,services,subnet,tags
+acme-web01,10.0.1.10,Ubuntu 20.04,web server,22/ssh;80/http;443/https,10.0.1.0/24,dmz
+acme-jump01,10.0.1.20,Windows Server 2016,jump host,3389/rdp,10.0.1.0/24,
+acme-dc01,10.0.2.5,Windows Server 2012 R2,domain controller,88/kerberos;389/ldap;445/smb;3389/rdp,10.0.2.0/24,
+acme-fs01,10.0.2.20,Windows Server 2008,file server,445/smb;21/ftp,10.0.2.0/24,pii;customer;smb1
+acme-db01,10.0.2.30,Ubuntu 18.04,database,22/ssh;5432/postgres,10.0.2.0/24,default-cred
+acme-wks01,10.0.2.101,Windows 10,workstation,445/smb;3389/rdp,10.0.2.0/24,
+acme-print01,10.0.2.50,Embedded,printer,23/telnet;9100/jetdirect,10.0.2.0/24,
+acme-mon01,10.0.2.60,Debian 11,monitoring,22/ssh;3000/http,10.0.2.0/24,
+bad row without enough,columns
+,,,,,,

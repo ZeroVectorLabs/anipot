@@ -1,0 +1,5 @@
+hostname,ip,os,role,services,subnet,tags
+acme-web01,10.0.1.10,Ubuntu 20.04,web server,22/ssh;80/http;443/https,10.0.1.0/24,dmz
+acme-jump01,10.0.1.20,Windows Server 2016,jump host,3389/rdp,10.0.1.0/24,
+acme-ci01,10.0.3.40,Ubuntu 22.04,ci runner,22/ssh;8080/http,10.0.3.0/24,aws-role=acme-prod-deploy-role
+acme-dc01,10.0.2.5,Windows Server 2019,domain controller,88/kerberos;389/ldap;445/smb,10.0.2.0/24,

@@ -1,0 +1,149 @@
+# Anipot
+
+**Point it at your infrastructure. It finds the weak spots, works out how an attacker would walk through them, and plans honeypot decoys on those paths.**
+When a decoy gets touched, Anipot turns the logs into one attacker timeline, with a cautious "likely AI agent" signal.
+
+> **Status: working prototype.** Everything has been tested on small synthetic lab environments only, never on real
+> infrastructure, real attackers or a live AWS account. Read [What it does not do](#what-it-does-not-do) before relying on it.
+
+**Safety model:** Anipot is read-only. It reads files you give it and writes files for you to review. It never runs
+`terraform apply`, never calls AWS, never scans your network, and never deploys a decoy. Deploying is a human step.
+
+## Quick start
+
+Needs Python 3.9+.
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt -r requirements-dev.txt
+.venv/bin/python -m pytest -q                       # 58 tests
+
+# 1. Scan the hybrid lab (Terraform + on-prem inventory) -> findings, attack paths, decoys, dashboard
+.venv/bin/python -m anipot scan fixtures/hybrid --out out
+
+# 2. Turn decoy hits into an attacker timeline (CloudTrail + OpenCanary logs)
+.venv/bin/python -m anipot timeline \
+  --cloudtrail fixtures/timeline/cloudtrail.json \
+  --opencanary fixtures/timeline/opencanary.log \
+  --report out/report.json --out out/timeline
+```
+
+Open `out/dashboard.html` and `out/timeline/timeline.html` in a browser. Both are single self-contained files that make no
+network requests. A static demo of both is in [`docs/`](docs/index.html) (see [GitHub Pages](#github-pages-demo)).
+
+## How it works
+
+```
+ Terraform folder ──► tfexpand + parser ──┐
+                                          ├─► combined graph ──► findings + attack paths ──► decoy plan
+ nmap XML / CSV inventory ──► onprem ─────┘        (links.json,                                   │
+                                                   credential + VPN inference)        ┌────────────┴───────────┐
+                                                                                 decoys.tf            decoys_onprem.json
+                                                                              (AWS, for review)     (OpenCanary config)
+ CloudTrail logs ──┐
+                   ├─► sessions that touched a decoy ──► AI-agent score ──► replay / unified timeline
+ OpenCanary logs ──┘
+```
+
+1. **Parse.** Terraform with variables (defaults, `*.tfvars`), locals, `count`, `for_each` and local modules is expanded.
+   Anything it cannot evaluate stays as text; it is never guessed. On-prem input is nmap XML and/or a CSV inventory.
+2. **Combine.** Cloud and on-prem graphs are merged. Cross-boundary links come from an optional `links.json`, from hosts
+   tagged `aws-role=<role>` (they hold that role's credentials), and from VPN/Direct Connect resources (gated by security
+   groups). Every inferred link is labelled and printed so you can review it; `--no-infer-links` turns them off.
+3. **Analyse.** Findings (public buckets and databases, admin roles, exposed risky services, flat networks, role chains)
+   and ranked attack paths from the internet to crown jewels (admin roles, PII buckets, databases, domain controllers).
+4. **Plan decoys.** Decoys go *next to* path nodes, not at the entry point, named in your environment's style. A host that
+   holds real cloud credentials gets a **boundary canary**: a fake AWS key to plant on it. Any use of that key proves the host was looted.
+5. **Ingest and correlate.** Decoy hits in CloudTrail and OpenCanary logs become sessions. Sessions are linked across
+   sources only on evidence (same source IP; or a boundary-canary key plus a nearby on-prem decoy hit), and the evidence is shown.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `anipot scan <folder> [--out DIR] [--budget N] [--separate] [--no-infer-links] [--mode auto\|terraform\|onprem]` | Findings, attack paths, decoys, `report.json`, `dashboard.html`. Cloud and on-prem are merged automatically when both are present. |
+| `anipot dashboard <report.json> [--out FILE]` | Rebuild the dashboard from a report. |
+| `anipot ingest <cloudtrail> --report R` | CloudTrail logs to decoy-touching sessions, verdicts and replays. |
+| `anipot ingest-canary <logs> --report R [--gap-minutes N]` | OpenCanary logs to sessions, verdicts and replays. |
+| `anipot timeline --cloudtrail L --opencanary L --report R` | One evidence-linked timeline across both sources. |
+| `anipot replay <session.json> [--report R]` | Replay a single session with the detector's evidence. |
+
+Run `python -m anipot <command> -h` for every option. Run from the project root with `python -m anipot`.
+
+## Inputs
+
+- **Terraform (AWS):** a folder of `.tf` files. Local `./` modules are followed; remote modules are skipped with a warning.
+- **On-prem:** nmap XML (`nmap -oX`) and/or a CSV with the header `hostname,ip,os,role,services,subnet,tags`. Tags the
+  analysis understands include `dmz`, `internet`, `pii`, `smb1`, `default-cred`, `vpn` and `aws-role=<role name>`.
+- **Links (optional):** `links.json` in the scanned folder: `{"links":[{"from":"acme-jump01","to":"aws_instance.app","kind":"reaches","note":"VPN"}]}`.
+- **Logs:** CloudTrail (`.json`, `.json.gz`, NDJSON, EventBridge-wrapped) and OpenCanary JSON lines (also `.gz` and syslog-prefixed lines).
+
+Try the other fixtures: `fixtures/lab` (single weak AWS account), `fixtures/real` (variables, `count`, `for_each`, modules),
+`fixtures/onprem` (a flat network with a domain controller).
+
+## About the "likely AI agent" signal
+
+The detector combines about 20 weak signals (response timing, following planted bait, enumeration patterns, retry behaviour,
+client fingerprints) into a score. **It is evidence, not proof:**
+
+- Confidence is capped at 90% and every verdict lists which signals fired and which could not be checked.
+- Sessions with fewer than 5 events return `unknown`.
+- A human can be fast and an agent can be slow or scripted to look human. The weights are hand-set guesses that have **not**
+  been calibrated on real attacker data. Treat the score as a prompt to look closer.
+- Signals degrade on weaker sources: CloudTrail timestamps have 1-second resolution, and OpenCanary is low-interaction (no typed commands).
+
+## What it does not do
+
+- **It does not deploy anything.** Review `decoys.tf` and `decoys_onprem.json`, and deploy them into an isolated account or VLAN yourself.
+- **The generated Terraform has not been run through `terraform validate`/`plan` or applied to a real AWS account.** It passes
+  Anipot's own safety checks (no admin grants, no wildcard permissions, no real-looking keys, every decoy tagged), nothing more.
+- **AWS only** for cloud. No Azure or GCP yet.
+- **Not covered:** Terraform `dynamic` blocks, `data` sources and remote modules; on-prem firewall rules (cloud-to-on-prem
+  reachability is therefore assumed); live log streaming (it reads files); Kubernetes.
+- **Placement is a heuristic**, not an optimal solution to the game-theoretic placement problem in the research literature.
+- **MITRE technique labels** in the timeline are guesses from action names, not forensic findings.
+- **The exposure score** on the dashboard is a simple heuristic (severity-weighted findings plus attack paths), not a standard metric.
+- The OpenCanary log field names were checked against public examples only. Confirm them against your OpenCanary version.
+
+## Handling decoys and logs safely
+
+- Deploy decoys in an **isolated account/VLAN**, never next to production credentials. A decoy that can be broken into must not become a pivot.
+- Terraform state holds the canary key's secret in plaintext. Use an encrypted remote backend and restrict access to it.
+- Scan results and logs describe your weak spots. `report.json` and the HTML pages can be sensitive; do not publish real ones.
+  (`.gitignore` excludes the usual output folders.)
+- Attempted passwords in OpenCanary logs are never stored, only their length. Event text from logs is treated as hostile: the HTML pages never insert it as markup.
+
+## GitHub Pages demo
+
+`docs/` is a static demo built from the **synthetic** fixtures (no real data). Rebuild it with:
+
+```bash
+.venv/bin/python scripts/build_pages.py
+```
+
+To publish: repository Settings, then Pages, then deploy from the `main` branch and the `/docs` folder. Pages sites are
+publicly reachable even when the repository is private on some plans, so only publish demo data.
+
+## Project layout
+
+```
+anipot/
+  parser.py tfexpand.py     Terraform -> graph (variables, locals, count/for_each, local modules)
+  onprem.py                 nmap XML / CSV -> graph
+  combine.py                merge cloud + on-prem, cross-boundary links
+  ranker.py                 findings, attack paths, decoy placement
+  decoys.py onprem_decoys.py   Terraform and OpenCanary-config renderers + validators
+  cloudtrail.py opencanary.py  log ingesters
+  agent_detect.py           multi-signal AI-agent score
+  timeline.py               evidence-linked cross-source timeline
+  dashboard.py replay.py timeline_html.py   self-contained HTML pages
+  cli.py models.py
+fixtures/                   synthetic lab environments and logs
+tests/                      pytest suite
+docs/                       static demo site (GitHub Pages)
+DESIGN.md                   original MVP design notes
+```
+
+## Contributing and license
+
+No license file is included yet. Choose one before accepting contributions or making the repository public.

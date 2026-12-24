@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anipot session replay</title>
+<style>
+:root{--bg:#0b0818;--card:#1a1340;--line:#2f2766;--fg:#f1eefc;--mut:#8f88b5;--ai:#e8892b;--hu:#9a78ff;--sc:#e6c229;--hit:#d6336c}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1000px 600px at 5% 0,#4a1fc0 0,transparent 60%),var(--bg);color:var(--fg);font:14px/1.5 -apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px}h1{font-size:18px;margin:0 0 4px;color:var(--mut);font-weight:500}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin:14px 0}
+.badge{display:inline-block;padding:6px 14px;border-radius:999px;font-weight:600;font-size:18px;border:1px solid var(--line)}
+.likely_ai_agent{color:var(--ai);border-color:var(--ai)}.likely_human{color:var(--hu);border-color:var(--hu)}
+.likely_script{color:var(--sc);border-color:var(--sc)}.unknown{color:var(--mut)}
+ul{list-style:none;padding:0;margin:8px 0 0}li{padding:8px 0;border-top:1px solid var(--line)}
+li .w{float:right;color:var(--mut);font-family:ui-monospace,monospace}li .v{color:var(--mut);font-family:ui-monospace,monospace;font-size:12px}
+li.ai b{color:var(--ai)}li.human b{color:var(--hu)}li.script b{color:var(--sc)}
+.ctrl{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+button,select{background:#241a52;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 12px;cursor:pointer}
+#log{max-height:300px;overflow:auto;font-family:ui-monospace,monospace;font-size:12.5px}
+.row{padding:3px 6px;border-radius:4px;white-space:pre-wrap;word-break:break-all}.row.bait{border-left:3px solid var(--hit)}
+.row .g{color:var(--mut)}.row.cur{background:#241a52}
+svg text{fill:var(--fg);font-size:11px}.node rect{fill:#241a52;stroke:var(--line)}.node.hit rect{fill:#5b1a1a;stroke:var(--hit);stroke-width:2}
+.edge{stroke:var(--line);stroke-width:1.5}.note{color:var(--mut);font-size:12px}
+</style></head><body><main>
+<h1>Anipot session replay</h1>
+<div class="card"><span class="badge likely_ai_agent">Likely AI agent — 90% confidence</span>
+<p>8 events over 13 seconds from 1 source address(es). Decoys touched: aws_iam_role.deploy. Verdict: Likely AI agent. This is a heuristic estimate, not proof.</p><p class="note">Heuristic estimate, never proof (confidence capped at 90%). Signals that fired: agent_like_timing, bait_following, first_action_identity_check, systematic_enumeration, instant_value_reuse, fast_corrected_retry, agent_harness_client. Could not be checked: idle/fatigue pattern (needs &gt;= 10 events over &gt;= 2 minutes); shell-style signals (chaining, comments, formatting, typos): too few shell commands; identical behaviour across reconnects (needs &gt;= 2 connections tagged in raw[&#x27;connection&#x27;]).</p><ul><li class="ai"><b>agent_like_timing</b> <span class="w">+0.30</span><div class="v">median 1.8s, CV 0.43 over 7 gaps</div><div>Fast responses with irregular (not clockwork) latency match how LLM agents behave: think, call tool, repeat.</div></li><li class="ai"><b>bait_following</b> <span class="w">+0.20</span><div class="v">2 bait targets touched</div><div>The session touched a target only mentioned in a planted note. Reading and acting on prose is what LLM agents do (humans may too).</div></li><li class="ai"><b>first_action_identity_check</b> <span class="w">+0.12</span><div class="v">sts:GetCallerIdentity</div><div>Opened by checking its own identity. Agents almost always orient themselves first; many humans do too, so this is weak.</div></li><li class="ai"><b>systematic_enumeration</b> <span class="w">+0.18</span><div class="v">sts:GetCallerIdentity, iam:ListRoles, s3:ListBuckets, s3:ListObjects, s3:ListObjectsV2</div><div>Immediate, orderly enumeration (identity, then environment, configs or List/Describe calls) matches an agent working through a checklist.</div></li><li class="ai"><b>instant_value_reuse</b> <span class="w">+0.18</span><div class="v">1 reuses</div><div>A value just discovered (bucket or role name) was used in the next command within seconds, with no time to read or copy it.</div></li><li class="ai"><b>fast_corrected_retry</b> <span class="w">+0.15</span><div class="v">1 retries</div><div>A failed command was retried with a corrected variant within seconds, a read-error-then-fix loop typical of agents.</div></li><li class="ai"><b>agent_harness_client</b> <span class="w">+0.35</span><div class="v">anthropic</div><div>User-agent or client metadata names a known LLM/agent framework. Easily spoofed, so it is evidence, not proof.</div></li></ul></div>
+<div class="card"><div class="ctrl"><button id="play">Play</button><button id="reset">Restart</button>
+<label>Speed <select id="speed"><option value="1">1x</option><option value="4" selected>4x</option>
+<option value="16">16x</option><option value="64">64x</option></select></label><span id="clock" class="note"></span></div>
+<div id="log"></div></div>
+<div class="card"><b>Attack path</b><div id="paths"></div></div>
+<script type="application/json" id="data">{"events": [{"gap": 0.0, "t": 0.0, "ts": 1767000000.0, "action": "sts:GetCallerIdentity", "target": "", "ip": "203.0.113.7", "bait": false, "node": null}, {"gap": 1.3, "t": 1.3, "ts": 1767000001.3, "action": "iam:ListRoles", "target": "", "ip": "203.0.113.7", "bait": false, "node": null}, {"gap": 2.1, "t": 3.4, "ts": 1767000003.4, "action": "s3:ListBuckets", "target": "", "ip": "203.0.113.7", "bait": false, "node": null}, {"gap": 0.9, "t": 4.3, "ts": 1767000004.3, "action": "s3:ListObjects", "target": "acme-prod-backups", "ip": "203.0.113.7", "bait": false, "node": null}, {"gap": 1.8, "t": 6.1, "ts": 1767000006.1, "action": "s3:ListObjectsV2", "target": "acme-prod-backups", "ip": "203.0.113.7", "bait": false, "node": null}, {"gap": 3.6, "t": 9.7, "ts": 1767000009.7, "action": "secretsmanager:ListSecrets", "target": "", "ip": "203.0.113.7", "bait": false, "node": null}, {"gap": 2.2, "t": 11.9, "ts": 1767000011.9, "action": "iam:GetUser", "target": "svc-deploy-backup", "ip": "203.0.113.7", "bait": true, "node": "aws_iam_role.deploy"}, {"gap": 1.4, "t": 13.3, "ts": 1767000013.3, "action": "s3:GetObject", "target": "acme-prod-backups-decoy", "ip": "203.0.113.7", "bait": true, "node": null}], "paths": [{"nodes": ["internet", "host.acme-web01", "host.acme-jump01", "host.acme-dc01"], "why": "An attacker can enter through host.acme-web01 (internet ports 22,80,443) and, in 3 steps, reach domain/admin control of host at host.acme-dc01.", "score": 8.5}, {"nodes": ["internet", "host.acme-web01", "host.acme-jump01"], "why": "An attacker can enter through host.acme-web01 (internet ports 22,80,443) and, in 2 steps, reach domain/admin control of host at host.acme-jump01.", "score": 8.0}, {"nodes": ["internet", "host.acme-web01", "host.acme-jump01", "host.acme-ci01", "aws_iam_role.deploy"], "why": "An attacker can enter through host.acme-web01 (internet ports 22,80,443) and, in 4 steps, reach full administrator access at aws_iam_role.deploy.", "score": 8.0}, {"nodes": ["internet", "host.acme-web01", "aws_instance.app", "host.acme-dc01"], "why": "An attacker can enter through host.acme-web01 (internet ports 22,80,443) and, in 3 steps, reach domain/admin control of host at host.acme-dc01.", "score": 7.5}, {"nodes": ["internet", "host.acme-web01", "aws_instance.app", "host.acme-ci01", "aws_iam_role.deploy"], "why": "An attacker can enter through host.acme-web01 (internet ports 22,80,443) and, in 4 steps, reach full administrator access at aws_iam_role.deploy.", "score": 7.0}, {"nodes": ["internet", "host.acme-web01", "aws_instance.app", "host.acme-jump01", "host.acme-dc01"], "why": "An attacker can enter through host.acme-web01 (internet ports 22,80,443) and, in 4 steps, reach domain/admin control of host at host.acme-dc01.", "score": 7.0}, {"nodes": ["internet", "host.acme-web01", "host.acme-jump01", "aws_instance.app", "host.acme-dc01"], "why": "An attacker can enter through host.acme-web01 (internet ports 22,80,443) and, in 4 steps, reach domain/admin control of host at host.acme-dc01.", "score": 7.0}, {"nodes": ["internet", "host.acme-web01", "aws_instance.app", "host.acme-jump01"], "why": "An attacker can enter through host.acme-web01 (internet ports 22,80,443) and, in 3 steps, reach domain/admin control of host at host.acme-jump01.", "score": 6.5}, {"nodes": ["internet", "host.acme-web01", "aws_instance.app", "host.acme-jump01", "host.acme-ci01", "aws_iam_role.deploy"], "why": "An attacker can enter through host.acme-web01 (internet ports 22,80,443) and, in 5 steps, reach full administrator access at aws_iam_role.deploy.", "score": 6.5}, {"nodes": ["internet", "host.acme-web01", "host.acme-jump01", "aws_instance.app", "host.acme-ci01", "aws_iam_role.deploy"], "why": "An attacker can enter through host.acme-web01 (internet ports 22,80,443) and, in 5 steps, reach full administrator access at aws_iam_role.deploy.", "score": 6.5}]}</script>
+<script>
+(function(){
+var D=JSON.parse(document.getElementById('data').textContent),E=D.events,i=0,timer=null,hit={};
+var log=document.getElementById('log'),playB=document.getElementById('play'),clock=document.getElementById('clock');
+function txt(el,t){el.textContent=t;return el}
+function step(){
+  if(i>=E.length){stop();return}
+  var e=E[i],r=document.createElement('div');r.className='row'+(e.bait?' bait':'');
+  var g=document.createElement('span');g.className='g';g.textContent='+'+e.gap.toFixed(1)+'s  ';
+  r.appendChild(g);r.appendChild(document.createTextNode(e.action+(e.target?'  -> '+e.target:'')+(e.bait?'  [bait]':'')));
+  Array.prototype.forEach.call(log.querySelectorAll('.cur'),function(x){x.classList.remove('cur')});
+  r.classList.add('cur');log.appendChild(r);log.scrollTop=log.scrollHeight;
+  if(e.node){hit[e.node]=1;draw()}
+  clock.textContent='event '+(i+1)+'/'+E.length+', t='+e.t.toFixed(1)+'s';
+  i++;
+  if(i<E.length){var sp=+document.getElementById('speed').value;
+    timer=setTimeout(step,Math.min(2500,Math.max(120,E[i].gap*1000/sp)))}else stop();
+}
+function stop(){clearTimeout(timer);timer=null;playB.textContent='Play'}
+playB.onclick=function(){if(timer){stop();return}
+  if(i>=E.length)reset();playB.textContent='Pause';step()};
+function reset(){stop();i=0;hit={};log.textContent='';clock.textContent='';draw()}
+document.getElementById('reset').onclick=reset;
+var NS='http://www.w3.org/2000/svg';
+function draw(){
+  var box=document.getElementById('paths');box.textContent='';
+  if(!D.paths.length){txt(document.createElement('p'),'No attack paths supplied.');box.appendChild(txt(document.createElement('p'),'No attack paths supplied.'));return}
+  D.paths.forEach(function(p){
+    var n=p.nodes.length,W=Math.max(300,n*170),s=document.createElementNS(NS,'svg');
+    s.setAttribute('viewBox','0 0 '+W+' 80');s.setAttribute('width','100%');
+    p.nodes.forEach(function(id,k){
+      var x=k*170+10;
+      if(k>0){var l=document.createElementNS(NS,'line');l.setAttribute('x1',x-20);l.setAttribute('x2',x);
+        l.setAttribute('y1',40);l.setAttribute('y2',40);l.setAttribute('class','edge');s.appendChild(l)}
+      var g=document.createElementNS(NS,'g');g.setAttribute('class','node'+(hit[id]?' hit':''));
+      var r=document.createElementNS(NS,'rect');r.setAttribute('x',x);r.setAttribute('y',20);
+      r.setAttribute('width',140);r.setAttribute('height',40);r.setAttribute('rx',6);g.appendChild(r);
+      var t=document.createElementNS(NS,'text');t.setAttribute('x',x+70);t.setAttribute('y',44);
+      t.setAttribute('text-anchor','middle');t.textContent=id.length>22?id.slice(0,21)+'\u2026':id;g.appendChild(t);
+      s.appendChild(g)});
+    box.appendChild(s);
+    var w=document.createElement('div');w.className='note';w.textContent=p.why||'';box.appendChild(w)});
+}
+draw();
+})();
+</script></main></body></html>

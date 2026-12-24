@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+.DS_Store
+# scan output folders (generated; may describe your real environment)
+anipot_out/
+anipot_sessions/
+anipot_timeline/
+out/

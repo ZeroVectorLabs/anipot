@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<!DOCTYPE nmaprun>
+<nmaprun scanner="nmap" args="nmap -oX nmap.xml 10.0.1.0/24" version="7.94">
+<host><status state="up"/><address addr="10.0.1.10" addrtype="ipv4"/>
+<hostnames><hostname name="acme-web01" type="PTR"/></hostnames>
+<ports>
+<port protocol="tcp" portid="22"><state state="open"/><service name="ssh"/></port>
+<port protocol="tcp" portid="80"><state state="open"/><service name="http"/></port>
+<port protocol="tcp" portid="443"><state state="open"/><service name="https"/></port>
+</ports><os><osmatch name="Linux 5.4"/></os></host>
+<host><status state="up"/><address addr="10.0.2.20" addrtype="ipv4"/>
+<hostnames><hostname name="acme-fs01" type="PTR"/></hostnames>
+<ports>
+<port protocol="tcp" portid="445"><state state="open"/><service name="microsoft-ds"/></port>
+<port protocol="tcp" portid="21"><state state="open"/><service name="ftp"/></port>
+</ports>
+<hostscript><script id="smb-protocols" output="NT LM 0.12 (SMBv1)"/></hostscript></host>
+<host><status state="up"/><address addr="10.0.2.5" addrtype="ipv4"/>
+<hostnames><hostname name="acme-dc01" type="PTR"/></hostnames>
+<ports>
+<port protocol="tcp" portid="389"><state state="open"/><service name="ldap"/></port>
+<port protocol="tcp" portid="445"><state state="open"/><service name="microsoft-ds"/></port>
+<port protocol="tcp" portid="3389"><state state="open"/><service name="ms-wbt-server"/></port>
+</ports></host>
+</nmaprun>

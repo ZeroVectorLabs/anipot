@@ -1,0 +1,79 @@
+[
+  {
+    "ts": 1767000000.0,
+    "session": "AKIADECOYSAMPLE",
+    "action": "sts:GetCallerIdentity",
+    "target": "",
+    "source_ip": "203.0.113.7",
+    "raw": {}
+  },
+  {
+    "ts": 1767000001.3,
+    "session": "AKIADECOYSAMPLE",
+    "action": "iam:ListRoles",
+    "target": "",
+    "source_ip": "203.0.113.7",
+    "raw": {}
+  },
+  {
+    "ts": 1767000003.4,
+    "session": "AKIADECOYSAMPLE",
+    "action": "s3:ListBuckets",
+    "target": "",
+    "source_ip": "203.0.113.7",
+    "raw": {
+      "discovered": [
+        "acme-prod-backups"
+      ]
+    }
+  },
+  {
+    "ts": 1767000004.3,
+    "session": "AKIADECOYSAMPLE",
+    "action": "s3:ListObjects",
+    "target": "acme-prod-backups",
+    "source_ip": "203.0.113.7",
+    "raw": {
+      "error": "AccessDenied"
+    }
+  },
+  {
+    "ts": 1767000006.1,
+    "session": "AKIADECOYSAMPLE",
+    "action": "s3:ListObjectsV2",
+    "target": "acme-prod-backups",
+    "source_ip": "203.0.113.7",
+    "raw": {}
+  },
+  {
+    "ts": 1767000009.7,
+    "session": "AKIADECOYSAMPLE",
+    "action": "secretsmanager:ListSecrets",
+    "target": "",
+    "source_ip": "203.0.113.7",
+    "raw": {
+      "note": "planted note mentions svc-deploy-backup"
+    }
+  },
+  {
+    "ts": 1767000011.9,
+    "session": "AKIADECOYSAMPLE",
+    "action": "iam:GetUser",
+    "target": "svc-deploy-backup",
+    "source_ip": "203.0.113.7",
+    "raw": {
+      "bait": true
+    }
+  },
+  {
+    "ts": 1767000013.3,
+    "session": "AKIADECOYSAMPLE",
+    "action": "s3:GetObject",
+    "target": "acme-prod-backups-decoy",
+    "source_ip": "203.0.113.7",
+    "raw": {
+      "bait": true,
+      "user_agent": "python-anthropic-agent/1.0"
+    }
+  }
+]

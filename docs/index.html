@@ -1,0 +1,22 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anipot - AI-assisted deception planning</title><style>
+body{margin:0;min-height:100vh;color:#f1eefc;font:16px/1.55 "Avenir Next",-apple-system,Segoe UI,Roboto,sans-serif;padding:40px 20px;
+background:radial-gradient(1200px 700px at 8% 0,#6a2cf0 0,transparent 60%),radial-gradient(900px 700px at 100% 100%,#3a1a8f 0,transparent 55%),#1a0b4a}
+main{max-width:860px;margin:auto;background:#0b0818;border-radius:36px;padding:44px;box-shadow:0 30px 80px #0008}
+h1{font-size:40px;margin:0 0 6px}p{color:#cfc9ea}.tag{color:#8f88b5}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:26px 0}
+a.c{display:block;background:#1a1340;border-radius:22px;padding:20px;color:#f1eefc;text-decoration:none;border:1px solid #2f2766}
+a.c:hover{border-color:#7b4cff}a.c b{display:block;font-size:18px;margin-bottom:4px}a.c span{color:#8f88b5;font-size:13px}
+.note{background:#1f1a1f;border-radius:18px;padding:14px 18px;font-size:14px;color:#cfc9ea}
+code{background:#1a1340;padding:2px 7px;border-radius:8px}</style></head><body><main>
+<h1>Anipot</h1><div class="tag">Scan your environment. Find the weak spots. Plant decoys where attackers will actually walk.</div>
+<p>Anipot reads Terraform and on-prem network inventories, works out attack paths (including ones that cross from the data center into the cloud),
+plans honeypot decoys on those paths, and turns decoy hits from CloudTrail and OpenCanary logs into a single attacker timeline with a cautious
+"likely AI agent" signal. It never deploys anything and never contacts your systems.</p>
+<div class="grid">
+<a class="c" href="dashboard.html"><b>Scan dashboard</b><span>Hybrid lab: findings, exposure score, top attack paths, planned decoys</span></a>
+<a class="c" href="timeline.html"><b>Attacker timeline</b><span>One chain linked across on-prem and cloud, with the evidence for the link</span></a>
+<a class="c" href="replay.html"><b>Session replay</b><span>Step-by-step replay of one session with the AI-agent signal evidence</span></a></div>
+<div class="note"><b>Demo data is synthetic.</b> Everything on these pages was generated from the lab fixtures in the repository, not from real systems or real attackers.
+AI-agent verdicts are weak, probabilistic evidence and are capped at 90% confidence. Regenerate with <code>python scripts/build_pages.py</code>.</div>
+</main></body></html>
