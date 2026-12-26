@@ -33,7 +33,7 @@ def test_formats_and_bad_input(tmp_path):
            "eventID": "a", "userIdentity": {"accessKeyId": "K1", "userName": "decoy-u"},
            "requestParameters": {"bucketName": "decoy-b"}}
     (tmp_path / "a.ndjson").write_text(json.dumps(rec) + "\nnot json\n" + json.dumps({**rec, "eventID": "b"}) + "\n")
-    with gzip.open(tmp_path / "b.json.gz", "wt") as fh:
+    with gzip.open(tmp_path / "b.json.gz", "wt", encoding="utf-8") as fh:
         json.dump({"Records": [{**rec, "eventID": "c"}, {**rec, "eventID": "c"}]}, fh)   # duplicate id
     (tmp_path / "c.json").write_text(json.dumps({"detail": {**rec, "eventID": "d"}}))     # EventBridge
     (tmp_path / "bad.json").write_text("{{{")

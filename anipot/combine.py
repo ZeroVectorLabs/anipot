@@ -50,7 +50,7 @@ def load_links(folder: str) -> List[dict]:
     """links.json in the scanned folder, if present. Bad files are ignored."""
     path = os.path.join(folder, "links.json") if os.path.isdir(folder) else ""
     try:
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
     except (OSError, ValueError):
         return []

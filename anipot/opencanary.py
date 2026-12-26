@@ -155,7 +155,7 @@ def ingest(records: Iterable[dict], decoy_names: Optional[List[str]] = None,
 def decoy_names_from_report(report_path: str) -> List[str]:
     """On-prem decoy node names from the report.json that `anipot scan` wrote."""
     try:
-        with open(report_path) as fh:
+        with open(report_path, encoding="utf-8") as fh:
             data = json.load(fh)
     except (OSError, ValueError):
         return []

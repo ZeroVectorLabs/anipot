@@ -34,7 +34,7 @@ class DiscoverError(Exception):
 # ---------------------------------------------------------------- local, read-only
 def _run(cmd: List[str], timeout: int = 6) -> str:
     try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout or ""
+        return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout).stdout or ""
     except Exception:
         return ""
 
@@ -76,14 +76,75 @@ def parse_listening(text: str) -> List[dict]:
     return sorted(rows, key=lambda r: (not r["exposed"], r["port"]))
 
 
+def parse_ps_interfaces(text: str) -> List[dict]:
+    """PowerShell `Get-NetIPAddress -AddressFamily IPv4 | Select InterfaceAlias,IPAddress,PrefixLength | ConvertTo-Json`."""
+    try:
+        data = json.loads(text) if text.strip() else []
+    except ValueError:
+        return []
+    if isinstance(data, dict):
+        data = [data]
+    out = []
+    for r in data if isinstance(data, list) else []:
+        ip = str(r.get("IPAddress", "")) if isinstance(r, dict) else ""
+        if re.match(r"^\d+\.\d+\.\d+\.\d+$", ip) and not ip.startswith(("127.", "169.254.")):
+            out.append({"name": str(r.get("InterfaceAlias", "")), "ip": ip, "prefix": int(r.get("PrefixLength") or 24)})
+    return out
+
+
+def parse_netstat_windows(text: str, names: Optional[Dict[str, str]] = None) -> List[dict]:
+    """`netstat -ano -p TCP` -> listening sockets. `names` maps pid -> process name (from tasklist)."""
+    rows, seen = [], set()
+    for line in text.splitlines():
+        m = re.match(r"^\s*TCP\s+(\S+):(\d+)\s+\S+\s+LISTENING\s+(\d+)\s*$", line)
+        if not m:
+            continue
+        addr, port, pid = m.group(1), int(m.group(2)), m.group(3)
+        if (addr, port) in seen:
+            continue
+        seen.add((addr, port))
+        loop = addr in ("127.0.0.1", "[::1]", "::1")
+        rows.append({"port": port, "address": addr, "process": (names or {}).get(pid, ""), "exposed": not loop})
+    return sorted(rows, key=lambda r: (not r["exposed"], r["port"]))
+
+
+def parse_tasklist(text: str) -> Dict[str, str]:
+    """`tasklist /FO CSV /NH` -> {pid: image name}."""
+    import csv as _csv
+    out = {}
+    for row in _csv.reader(text.splitlines()):
+        if len(row) >= 2 and row[1].isdigit():
+            out[row[1]] = row[0]
+    return out
+
+
+def _windows_memory() -> int:
+    try:
+        import ctypes
+
+        class MEMSTATUS(ctypes.Structure):
+            _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong), ("ullTotalPhys", ctypes.c_ulonglong),
+                        ("ullAvailPhys", ctypes.c_ulonglong), ("ullTotalPageFile", ctypes.c_ulonglong),
+                        ("ullAvailPageFile", ctypes.c_ulonglong), ("ullTotalVirtual", ctypes.c_ulonglong),
+                        ("ullAvailVirtual", ctypes.c_ulonglong), ("sullAvailExtendedVirtual", ctypes.c_ulonglong)]
+        st = MEMSTATUS()
+        st.dwLength = ctypes.sizeof(MEMSTATUS)
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st))        # type: ignore[attr-defined]
+        return int(st.ullTotalPhys)
+    except Exception:
+        return 0
+
+
 def _memory_bytes() -> int:
+    if platform.system() == "Windows":
+        return _windows_memory()
     if platform.system() == "Darwin":
         try:
             return int(_run(["sysctl", "-n", "hw.memsize"]).strip() or 0)
         except ValueError:
             return 0
     try:
-        for line in open("/proc/meminfo"):
+        for line in open("/proc/meminfo", encoding="utf-8"):
             if line.startswith("MemTotal:"):
                 return int(line.split()[1]) * 1024
     except OSError:
@@ -103,18 +164,41 @@ def _primary_ip() -> str:
         return ""
 
 
+def _interfaces() -> List[dict]:
+    sysname = platform.system()
+    if sysname == "Windows":
+        ps = _run(["powershell", "-NoProfile", "-Command",
+                   "Get-NetIPAddress -AddressFamily IPv4 | Select-Object InterfaceAlias,IPAddress,PrefixLength | ConvertTo-Json"], 15)
+        return parse_ps_interfaces(ps)
+    if sysname == "Darwin":
+        return parse_interfaces(_run(["ifconfig"]))
+    return parse_interfaces(_run(["ip", "-4", "-o", "addr"]) or _run(["ifconfig"]))
+
+
+def _listening() -> List[dict]:
+    sysname = platform.system()
+    if sysname == "Windows":
+        return parse_netstat_windows(_run(["netstat", "-ano", "-p", "TCP"], 15), parse_tasklist(_run(["tasklist", "/FO", "CSV", "/NH"], 15)))
+    if sysname == "Darwin":
+        return parse_listening(_run(["lsof", "-nP", "-iTCP", "-sTCP:LISTEN"]))
+    return parse_listening(_run(["ss", "-ltnpH"]) or _run(["lsof", "-nP", "-iTCP", "-sTCP:LISTEN"]))
+
+
+def arp_table() -> str:
+    """This computer's neighbour cache (sends nothing). `arp -an` on macOS/Linux, `arp -a` on Windows."""
+    return _run(["arp", "-a"] if platform.system() == "Windows" else ["arp", "-an"])
+
+
 def local_inventory() -> dict:
-    ifaces = parse_interfaces(_run(["ifconfig"]) if platform.system() == "Darwin" else (_run(["ip", "-4", "-o", "addr"]) or _run(["ifconfig"])))
-    listening = parse_listening(_run(["lsof", "-nP", "-iTCP", "-sTCP:LISTEN"]) if platform.system() == "Darwin" else (_run(["ss", "-ltnpH"]) or _run(["lsof", "-nP", "-iTCP", "-sTCP:LISTEN"])))
     try:
-        du = shutil.disk_usage("/")
+        du = shutil.disk_usage(os.path.abspath(os.sep))
         disk = {"total_gb": round(du.total / 1e9), "free_gb": round(du.free / 1e9)}
     except OSError:
         disk = {}
     mem = _memory_bytes()
     return {"hostname": socket.gethostname().split(".")[0], "os": platform.platform(), "machine": platform.machine(),
             "cpu_count": os.cpu_count(), "memory_gb": round(mem / 2 ** 30, 1) if mem else None, "disk": disk,
-            "primary_ip": _primary_ip(), "interfaces": ifaces, "listening": listening}
+            "primary_ip": _primary_ip(), "interfaces": _interfaces(), "listening": _listening()}
 
 
 def local_exposure(inv: dict) -> List[str]:
@@ -195,12 +279,25 @@ def scan_network(net: ipaddress.IPv4Network, ports: Optional[List[int]] = None, 
 
 
 def parse_arp(text: str, net: ipaddress.IPv4Network) -> List[str]:
-    """`arp -an` output -> addresses in `net` this computer has recently talked to (reading a cache; sends nothing)."""
+    """Neighbour-cache output -> addresses in `net` this computer has recently talked to (reading a cache; sends nothing).
+    Handles `arp -an` (macOS/Linux: "? (192.168.1.5) at aa:bb:...") and `arp -a` (Windows: "192.168.1.5   aa-bb-...   dynamic")."""
     ips = []
     for line in text.splitlines():
         m = re.search(r"\((\d+\.\d+\.\d+\.\d+)\) at (?!\(incomplete\))([0-9a-fA-F:]+)", line)
-        if m and ipaddress.ip_address(m.group(1)) in net and not m.group(2).lower().startswith(("ff:ff", "1:0:5e")):
-            ips.append(m.group(1))
+        if m:
+            ip, mac, kind = m.group(1), m.group(2).lower(), "dynamic"
+        else:
+            m = re.match(r"^\s*(\d+\.\d+\.\d+\.\d+)\s+([0-9a-fA-F]{2}(?:-[0-9a-fA-F]{2}){5})\s+(\w+)", line)
+            if not m:
+                continue
+            ip, mac, kind = m.group(1), m.group(2).lower().replace("-", ":"), m.group(3).lower()
+        if kind == "static" or mac.startswith(("ff:ff", "1:0:5e", "01:00:5e")):     # broadcast / multicast entries
+            continue
+        try:
+            if ipaddress.ip_address(ip) in net:
+                ips.append(ip)
+        except ValueError:
+            continue
     return sorted(set(ips), key=lambda x: tuple(int(i) for i in x.split(".")))
 
 
@@ -258,14 +355,14 @@ def build_inventory(hosts: List[dict], local: dict, entries: Optional[List[str]]
 
 def write_inventory(rows: List[dict], path: str) -> None:
     import csv
-    with open(path, "w", newline="") as fh:
+    with open(path, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=["hostname", "ip", "os", "role", "services", "subnet", "tags"])
         w.writeheader()
         w.writerows(rows)
 
 
 def write_hardware(local: dict, path: str) -> None:
-    with open(path, "w") as fh:
+    with open(path, "w", encoding="utf-8") as fh:
         json.dump(local, fh, indent=1)
 
 

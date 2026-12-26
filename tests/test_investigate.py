@@ -11,7 +11,7 @@ FX = os.path.join(os.path.dirname(__file__), "..", "fixtures")
 def _case(tmp_path):
     out = str(tmp_path)
     cli.main(["scan", os.path.join(FX, "hybrid"), "--out", out])
-    rep = json.load(open(os.path.join(out, "report.json")))
+    rep = json.load(open(os.path.join(out, "report.json"), encoding="utf-8"))
     c = cloudtrail.ingest(cloudtrail.load_records(os.path.join(FX, "timeline", "cloudtrail.json")), cloudtrail.decoy_names_from_report_dict(rep))
     o = opencanary.ingest(opencanary.load_records(os.path.join(FX, "timeline", "opencanary.log")))
     return c, o, rep, build_cases(c, o, build_timeline(c, o, rep), rep)
@@ -79,18 +79,18 @@ def test_page_escapes_hostile_text_and_loads_nothing():
 def test_cli_investigate_writes_page_and_json_and_scan_does_not_clobber_it(tmp_path, capsys):
     out = str(tmp_path)
     cli.main(["scan", os.path.join(FX, "hybrid"), "--out", out])
-    assert "No decoy was touched" in open(os.path.join(out, "investigation.html")).read()       # placeholder before any logs
+    assert "No decoy was touched" in open(os.path.join(out, "investigation.html"), encoding="utf-8").read()       # placeholder before any logs
     rep = os.path.join(out, "report.json")
     assert cli.main(["investigate", "--cloudtrail", os.path.join(FX, "timeline", "cloudtrail.json"),
                      "--opencanary", os.path.join(FX, "timeline", "opencanary.log"), "--report", rep, "--out", out]) == 0
-    assert "CASE-1" in open(os.path.join(out, "investigation.html")).read()
-    assert json.load(open(os.path.join(out, "cases.json")))[0]["id"] == "CASE-1"
+    assert "CASE-1" in open(os.path.join(out, "investigation.html"), encoding="utf-8").read()
+    assert json.load(open(os.path.join(out, "cases.json"), encoding="utf-8"))[0]["id"] == "CASE-1"
     cli.main(["scan", os.path.join(FX, "hybrid"), "--out", out])                                   # re-scan keeps the real one
-    assert "CASE-1" in open(os.path.join(out, "investigation.html")).read()
-    assert 'href="dashboard.html"' in open(os.path.join(out, "investigation.html")).read()
+    assert "CASE-1" in open(os.path.join(out, "investigation.html"), encoding="utf-8").read()
+    assert 'href="dashboard.html"' in open(os.path.join(out, "investigation.html"), encoding="utf-8").read()
 
 
 def test_no_hits_means_no_cases_and_a_friendly_message(tmp_path, capsys):
     assert cli.main(["investigate", "--opencanary", os.path.join(FX, "opencanary", "opencanary.log"), "--decoy", "nonexistent", "--out", str(tmp_path)]) == 0
-    assert json.load(open(os.path.join(tmp_path, "cases.json"))) == []
+    assert json.load(open(os.path.join(tmp_path, "cases.json"), encoding="utf-8")) == []
     assert "nothing to investigate" in capsys.readouterr().out

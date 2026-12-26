@@ -49,7 +49,7 @@ def test_no_decoy_filter_keeps_every_node_and_formats_vary(tmp_path):
     rec = {"logtype": 4002, "utc_time": "2026-12-20T03:14:00Z", "node_id": "n1", "src_host": "9.9.9.9",
            "logdata": {"USERNAME": "a", "PASSWORD": "b"}}
     (tmp_path / "a.log").write_text("Dec 20 03:14:00 host opencanaryd: " + json.dumps(rec) + "\n")  # syslog prefix
-    with gzip.open(tmp_path / "b.log.gz", "wt") as fh:
+    with gzip.open(tmp_path / "b.log.gz", "wt", encoding="utf-8") as fh:
         fh.write(json.dumps({**rec, "src_host": "8.8.8.8", "utc_time": "2026-12-20 03:15:00.5"}) + "\n")
     (tmp_path / "c.log").write_text(json.dumps({"logtype": 4002, "node_id": "n", "src_host": "7.7.7.7"}) + "\n")  # no time
     sessions = ingest(load_records(str(tmp_path)))

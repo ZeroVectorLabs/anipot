@@ -5,10 +5,11 @@ on:
   pull_request:
 jobs:
   pytest:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
         python-version: ["3.9", "3.12"]
     steps:
       - uses: actions/checkout@v4
@@ -17,3 +18,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: pip install -r requirements.txt -r requirements-dev.txt
       - run: python -m pytest -q
+      - name: Install the package and run the demo
+        run: |
+          pip install .
+          anipot demo --out demo-out

@@ -122,13 +122,13 @@ def test_cli_discover_end_to_end_recommends_decoys(tmp_path, monkeypatch, capsys
             {"ip": "192.168.1.50", "ports": [88, 389, 445, 3389], "hostname": "dc1"}, {"ip": "192.168.1.60", "ports": [22, 5432], "hostname": "db1"}]
     monkeypatch.setattr(d, "local_inventory", _local_full)
     monkeypatch.setattr(d, "scan_network", lambda *a, **k: fake)
-    monkeypatch.setattr(d, "_run", lambda *a, **k: "")                      # do not read this machine's real ARP cache in tests
+    monkeypatch.setattr(d, "arp_table", lambda: "")                      # do not read this machine's real ARP cache in tests
     assert cli.main(["discover", "--network", "192.168.1.0/24", "--i-own-this-network", "--out", str(tmp_path)]) == 0
     out = capsys.readouterr().out
     assert "WHERE TO PUT HONEYPOTS" in out and "nothing is deployed" in out
     assert os.path.exists(tmp_path / "hardware.json") and os.path.exists(tmp_path / "dashboard.html")
-    assert json.load(open(tmp_path / "hardware.json"))["hostname"] == "mac"
-    rows = list(csv.DictReader(open(tmp_path / "inventory.csv")))
+    assert json.load(open(tmp_path / "hardware.json", encoding="utf-8"))["hostname"] == "mac"
+    rows = list(csv.DictReader(open(tmp_path / "inventory.csv", encoding="utf-8")))
     assert len(rows) == 5
 
 
@@ -148,10 +148,79 @@ def test_parse_arp_keeps_only_real_neighbours_in_the_range():
 def test_a_flat_lan_with_nothing_valuable_still_gets_validated_tripwire_decoys(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(d, "local_inventory", _local_full)
     monkeypatch.setattr(d, "scan_network", lambda *a, **k: [{"ip": "192.168.1.254", "ports": [80, 443], "hostname": "router"}])
-    monkeypatch.setattr(d, "_run", lambda *a, **k: "")
+    monkeypatch.setattr(d, "arp_table", lambda: "")
     assert cli.main(["discover", "--network", "192.168.1.0/24", "--i-own-this-network", "--out", str(tmp_path)]) == 0
     out = capsys.readouterr().out
     assert "generic early-warning tripwires" in out and "lan-fs90" in out and "isolated device" in out
     from anipot.onprem_decoys import validate_onprem
-    text = open(tmp_path / "decoys_onprem.json").read()
+    text = open(tmp_path / "decoys_onprem.json", encoding="utf-8").read()
     assert validate_onprem(text)[0] and "lan-ssh91" in text
+
+
+WIN_NETSTAT = """
+Active Connections
+
+  Proto  Local Address          Foreign Address        State           PID
+  TCP    0.0.0.0:135            0.0.0.0:0              LISTENING       1012
+  TCP    0.0.0.0:445            0.0.0.0:0              LISTENING       4
+  TCP    127.0.0.1:5432         0.0.0.0:0              LISTENING       3300
+  TCP    [::]:3389              [::]:0                 LISTENING       980
+  TCP    192.168.1.5:50000      52.1.1.1:443           ESTABLISHED     777
+"""
+WIN_TASKS = '"svchost.exe","1012","Services","0","9,000 K"\n"System","4","Services","0","144 K"\n"postgres.exe","3300","Services","0","30,000 K"\n'
+WIN_ARP = """
+Interface: 192.168.1.5 --- 0x7
+  Internet Address      Physical Address      Type
+  192.168.1.1           aa-bb-cc-dd-ee-01     dynamic
+  192.168.1.40          11-22-33-44-55-66     dynamic
+  192.168.1.255         ff-ff-ff-ff-ff-ff     static
+  224.0.0.22            01-00-5e-00-00-16     static
+"""
+WIN_PS = json.dumps([{"InterfaceAlias": "Ethernet", "IPAddress": "192.168.1.5", "PrefixLength": 24},
+                     {"InterfaceAlias": "Loopback", "IPAddress": "127.0.0.1", "PrefixLength": 8},
+                     {"InterfaceAlias": "Wi-Fi", "IPAddress": "169.254.3.4", "PrefixLength": 16}])
+
+
+def test_windows_netstat_tasklist_and_exposure():
+    rows = {r["port"]: r for r in d.parse_netstat_windows(WIN_NETSTAT, d.parse_tasklist(WIN_TASKS))}
+    assert set(rows) == {135, 445, 5432, 3389}                       # the ESTABLISHED line is not a listener
+    assert rows[445]["exposed"] and rows[445]["process"] == "System" and not rows[5432]["exposed"] and rows[3389]["exposed"]
+    assert any("SMB" in n for n in d.local_exposure({"listening": list(rows.values())}))
+
+
+def test_windows_arp_and_powershell_interfaces():
+    import ipaddress
+    assert d.parse_arp(WIN_ARP, ipaddress.ip_network("192.168.1.0/24")) == ["192.168.1.1", "192.168.1.40"]
+    assert d.parse_ps_interfaces(WIN_PS) == [{"name": "Ethernet", "ip": "192.168.1.5", "prefix": 24}]
+    assert d.parse_ps_interfaces(json.dumps({"InterfaceAlias": "E", "IPAddress": "10.0.0.2", "PrefixLength": 8}))[0]["ip"] == "10.0.0.2"   # one NIC: PowerShell emits an object, not a list
+    assert d.parse_ps_interfaces("not json") == []
+
+
+def test_local_inventory_dispatches_per_operating_system(monkeypatch):
+    calls = []
+    monkeypatch.setattr(d.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(d, "_run", lambda cmd, timeout=6: calls.append(cmd[0]) or "")
+    monkeypatch.setattr(d, "_windows_memory", lambda: 16 * 2 ** 30)
+    inv = d.local_inventory()
+    assert inv["memory_gb"] == 16.0 and "netstat" in calls and "powershell" in calls and "lsof" not in calls and "ss" not in calls
+    calls.clear()
+    monkeypatch.setattr(d.platform, "system", lambda: "Linux")
+    d.local_inventory()
+    assert "ss" in calls and "netstat" not in calls and "powershell" not in calls
+
+
+def test_generated_files_are_valid_utf8(tmp_path):
+    out = str(tmp_path)
+    assert cli.main(["demo", "--out", out]) == 0
+    for f in ("dashboard.html", "investigation.html", "assets.html", "replay.html"):
+        open(os.path.join(out, f), "rb").read().decode("utf-8")
+
+
+def test_a_legacy_windows_console_shows_question_marks_instead_of_crashing(monkeypatch):
+    import io, sys
+    raw = io.BytesIO()
+    console = io.TextIOWrapper(raw, encoding="cp1252", errors="strict")        # cannot represent Hebrew
+    monkeypatch.setattr(sys, "stdout", console)
+    assert cli.main([]) == 0                                                      # prints the English + Hebrew guide
+    console.flush()
+    assert b"anipot demo" in raw.getvalue() and b"?" in raw.getvalue()

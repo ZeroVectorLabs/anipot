@@ -12,13 +12,27 @@ When a decoy gets touched, Anipot turns the logs into one attacker timeline, wit
 
 ## Quick start
 
-Needs Python 3.9+. **Fastest way to see it (a one-command POC, made-up data, nothing is scanned):**
+Works on **macOS, Linux and Windows** (Python 3.9+ and Git). Use a virtual environment: it works even when `pip` is not on your PATH.
+
+**macOS / Linux** (Terminal):
 
 ```bash
-pip install git+https://github.com/ZeroVectorLabs/anipot
-anipot demo --open        # builds the dashboard, assets, decoys, a caught attacker's case file and the AI check
-anipot                    # no arguments: shows where to start (English + Hebrew)
+python3 -m venv ~/anipot-env
+~/anipot-env/bin/pip install git+https://github.com/ZeroVectorLabs/anipot
+~/anipot-env/bin/anipot demo --open
 ```
+
+**Windows** (PowerShell):
+
+```powershell
+py -m venv $HOME\anipot-env
+& $HOME\anipot-env\Scripts\pip install git+https://github.com/ZeroVectorLabs/anipot
+& $HOME\anipot-env\Scripts\anipot demo --open
+```
+
+`anipot demo` builds the dashboard, assets, decoys, a caught attacker's case file and the AI check from made-up data; nothing is scanned.
+Run `anipot` with no arguments to see where to start (English + Hebrew). Then `anipot scan <your-folder>` and `anipot discover`.
+Prefer plain `anipot` instead of the long path? `pipx install git+https://github.com/ZeroVectorLabs/anipot` does that.
 
 From a clone, for development:
 

@@ -50,14 +50,14 @@ def _scan_combined(args):
     ok_tf, msg_tf = validate(tf)
     js = render_onprem(onprem_specs, graph)
     ok_js, msg_js = validate_onprem(js)
-    with open(os.path.join(args.out, "decoys.tf"), "w") as fh:
+    with open(os.path.join(args.out, "decoys.tf"), "w", encoding="utf-8") as fh:
         fh.write(tf)
-    with open(os.path.join(args.out, "decoys_onprem.json"), "w") as fh:
+    with open(os.path.join(args.out, "decoys_onprem.json"), "w", encoding="utf-8") as fh:
         fh.write(js)
     crossing = [p for p in paths if any(
         (graph.assets[a].type == "host") != (graph.assets[b].type == "host")
         for a, b in zip(p.nodes[1:], p.nodes[2:]))]
-    with open(os.path.join(args.out, "report.json"), "w") as fh:
+    with open(os.path.join(args.out, "report.json"), "w", encoding="utf-8") as fh:
         json.dump({"combined": {"findings": [asdict(f) for f in findings], "paths": [asdict(p) for p in paths],
                                 "decoys": [asdict(s) for s in specs], "link_notes": notes, "warnings": warnings},
                    "cloud": {"decoys": [asdict(s) for s in cloud_specs]},
@@ -88,17 +88,17 @@ def _write_pages(report, out_dir, dash="dashboard.html", assets="assets.html", t
     inv = os.path.join(out_dir, "investigation.html")
     if not os.path.exists(inv):       # never overwrite a real investigation with the empty placeholder
         from .investigation_page import render_investigation
-        with open(inv, "w") as fh:
+        with open(inv, "w", encoding="utf-8") as fh:
             fh.write(render_investigation([], title, nav))
-    with open(os.path.join(out_dir, dash), "w") as fh:
+    with open(os.path.join(out_dir, dash), "w", encoding="utf-8") as fh:
         fh.write(render_dashboard(report, title, nav))
-    with open(os.path.join(out_dir, assets), "w") as fh:
+    with open(os.path.join(out_dir, assets), "w", encoding="utf-8") as fh:
         fh.write(render_assets(report, title, nav))
 
 
 def _write_dashboard(out_dir):
     """dashboard.html and assets.html next to report.json, in the same folder."""
-    with open(os.path.join(out_dir, "report.json")) as fh:
+    with open(os.path.join(out_dir, "report.json"), encoding="utf-8") as fh:
         report = json.load(fh)
     _write_pages(report, out_dir)
     print(f"  dashboard -> {out_dir}/dashboard.html   assets -> {out_dir}/assets.html")
@@ -143,9 +143,9 @@ def cmd_demo(args):
               "--report", os.path.join(out, "report.json"), "--out", os.path.join(out, "timeline")])
         main(["replay", os.path.join(here, "sample_session.json"), "--report", os.path.join(out, "report.json"),
               "--out", os.path.join(out, "replay.html")])
-    rep = json.load(open(os.path.join(out, "report.json")))
+    rep = json.load(open(os.path.join(out, "report.json"), encoding="utf-8"))
     sec = rep.get("combined") or rep.get("cloud") or rep
-    cases = json.load(open(os.path.join(out, "cases.json")))
+    cases = json.load(open(os.path.join(out, "cases.json"), encoding="utf-8"))
     print("Demo built in %s (made-up data, nothing was scanned or sent anywhere)\n" % out)
     print("WHAT HAPPENED, in order:")
     if sec.get("paths"):
@@ -169,7 +169,7 @@ def cmd_demo(args):
         print("  %-26s %s" % (name, what))
     print("\nNext: anipot scan <your-folder>   (one environment per run)")
     if args.open:
-        webbrowser.open("file://" + os.path.join(out, "dashboard.html"))
+        webbrowser.open(__import__("pathlib").Path(out, "dashboard.html").as_uri())
     return 0
 
 
@@ -197,7 +197,7 @@ def cmd_discover(args):
               (net, net.num_addresses, len(ports)))
         hosts = d.scan_network(net, ports, timeout=args.timeout)
         known = {h["ip"] for h in hosts}
-        quiet = [ip for ip in d.parse_arp(d._run(["arp", "-an"]), net) if ip not in known and ip != local["primary_ip"]]
+        quiet = [ip for ip in d.parse_arp(d.arp_table(), net) if ip not in known and ip != local["primary_ip"]]
         hosts += [{"ip": ip, "ports": [], "hostname": ""} for ip in quiet]
         print("Found %d host(s) answering on a probed port, plus %d more this computer has recently talked to (from its ARP cache) "
               "that answer on none of the probed ports, like phones, TVs and IoT devices." % (len(hosts) - len(quiet), len(quiet)))
@@ -218,7 +218,7 @@ def cmd_discover(args):
     if rc not in (0, None):
         print("Scan failed.")
         return rc
-    rep = json.load(open(os.path.join(args.out, "report.json")))
+    rep = json.load(open(os.path.join(args.out, "report.json"), encoding="utf-8"))
     sec = rep.get("onprem") or rep.get("combined") or rep
     print("\nWHERE TO PUT HONEYPOTS (recommendations; nothing is deployed):")
     decoys = list(sec.get("decoys", []))
@@ -229,7 +229,7 @@ def cmd_discover(args):
         text = render_onprem(specs, parse_network(args.out))
         ok, msg = validate_onprem(text)
         if ok:
-            with open(os.path.join(args.out, "decoys_onprem.json"), "w") as fh:
+            with open(os.path.join(args.out, "decoys_onprem.json"), "w", encoding="utf-8") as fh:
                 fh.write(text)
             decoys = [{"name": sp.name, "near_asset": sp.near_asset, "rationale": sp.rationale} for sp in specs]
             print("  No attack path to a valuable host was found, so these are generic early-warning tripwires (config validated: %s)." % msg)
@@ -273,7 +273,7 @@ def cmd_eval_detector(args):
 
 def cmd_dashboard(args):
     try:
-        report = json.load(open(args.report))
+        report = json.load(open(args.report, encoding="utf-8"))
     except (OSError, ValueError) as exc:
         print("Could not read report:", exc)
         return 2
@@ -305,7 +305,7 @@ def cmd_scan(args):
         tf = render(specs, graph)
         ok, msg = validate(tf)
         ok_all &= ok
-        with open(os.path.join(args.out, "decoys.tf"), "w") as fh:
+        with open(os.path.join(args.out, "decoys.tf"), "w", encoding="utf-8") as fh:
             fh.write(tf)
         report["cloud"] = {"findings": [asdict(f) for f in findings], "paths": [asdict(p) for p in paths],
                            "decoys": [asdict(s) for s in specs], "warnings": warnings}
@@ -325,7 +325,7 @@ def cmd_scan(args):
         text = render_onprem(specs, graph)
         ok, msg = validate_onprem(text)
         ok_all &= ok
-        with open(os.path.join(args.out, "decoys_onprem.json"), "w") as fh:
+        with open(os.path.join(args.out, "decoys_onprem.json"), "w", encoding="utf-8") as fh:
             fh.write(text)
         report["onprem"] = {"findings": [asdict(f) for f in findings], "paths": [asdict(p) for p in paths],
                             "decoys": [asdict(s) for s in specs]}
@@ -338,7 +338,7 @@ def cmd_scan(args):
     report["assets"] = all_assets
     # replay expects a flat list of paths; merge both worlds
     report["paths"] = [p for part in ("cloud", "onprem") for p in report.get(part, {}).get("paths", [])]
-    with open(os.path.join(args.out, "report.json"), "w") as fh:
+    with open(os.path.join(args.out, "report.json"), "w", encoding="utf-8") as fh:
         json.dump(report, fh, indent=2)
     _write_dashboard(args.out)
     print("Review the files before deploying anything in an isolated environment. Anipot never deploys.")
@@ -349,15 +349,15 @@ def cmd_replay(args):
     from .agent_detect import score_session
     from .replay import render_html
     from .models import Event, AttackPath
-    raw = json.load(open(args.session))
+    raw = json.load(open(args.session, encoding="utf-8"))
     events = [Event(**e) for e in raw]
     verdict = score_session(events)
     paths = []
     if args.report:
-        data = json.load(open(args.report))
+        data = json.load(open(args.report, encoding="utf-8"))
         paths = [AttackPath(**p) for p in data.get("paths", [])]
     html = render_html(events, paths, verdict)
-    with open(args.out, "w") as fh:
+    with open(args.out, "w", encoding="utf-8") as fh:
         fh.write(html)
     print(f"Verdict: {verdict['verdict']} (confidence {verdict['confidence']:.2f}) -> {args.out}")
     return 0
@@ -370,9 +370,9 @@ def _emit_sessions(sessions, paths, args):
     os.makedirs(args.out, exist_ok=True)
     for i, (key, evs) in enumerate(list(sessions.items())[:args.max_sessions], 1):
         verdict = score_session(evs)
-        with open(os.path.join(args.out, f"session_{i}.json"), "w") as fh:
+        with open(os.path.join(args.out, f"session_{i}.json"), "w", encoding="utf-8") as fh:
             json.dump([asdict(e) for e in evs], fh, indent=1)
-        with open(os.path.join(args.out, f"replay_{i}.html"), "w") as fh:
+        with open(os.path.join(args.out, f"replay_{i}.html"), "w", encoding="utf-8") as fh:
             fh.write(render_html(evs, paths, verdict))
         ips = sorted({e.source_ip for e in evs if e.source_ip})
         hit = sorted({e.target for e in evs if e.target})
@@ -398,7 +398,7 @@ def cmd_ingest(args):
     paths = []
     if args.report:
         try:
-            paths = [AttackPath(**p) for p in json.load(open(args.report)).get("paths", [])]
+            paths = [AttackPath(**p) for p in json.load(open(args.report, encoding="utf-8")).get("paths", [])]
         except (OSError, ValueError, TypeError):
             paths = []
     _emit_sessions(sessions, paths, args)
@@ -420,7 +420,7 @@ def cmd_ingest_canary(args):
     paths = []
     if args.report:
         try:
-            paths = [AttackPath(**p) for p in json.load(open(args.report)).get("paths", [])]
+            paths = [AttackPath(**p) for p in json.load(open(args.report, encoding="utf-8")).get("paths", [])]
         except (OSError, ValueError, TypeError):
             paths = []
     _emit_sessions(sessions, paths, args)
@@ -434,7 +434,7 @@ def _load_sessions(args):
     report = None
     if args.report:
         try:
-            report = json.load(open(args.report))
+            report = json.load(open(args.report, encoding="utf-8"))
         except (OSError, ValueError):
             print("Could not read --report; continuing without decoy/path context.")
     c_names = list(args.decoy or []) + (cloudtrail.decoy_names_from_report(args.report) if args.report else [])
@@ -465,9 +465,9 @@ def cmd_timeline(args):
         return 0
     tl = build_timeline(cloud, onprem, report, window_hours=args.window_hours)
     os.makedirs(args.out, exist_ok=True)
-    with open(os.path.join(args.out, "timeline.json"), "w") as fh:
+    with open(os.path.join(args.out, "timeline.json"), "w", encoding="utf-8") as fh:
         json.dump(tl, fh, indent=1)
-    with open(os.path.join(args.out, "timeline.html"), "w") as fh:
+    with open(os.path.join(args.out, "timeline.html"), "w", encoding="utf-8") as fh:
         fh.write(render_timeline_html(tl))
     print(f"{len(cloud)} cloud + {len(onprem)} on-prem session(s) -> {len(tl['chains'])} chain(s)")
     print(summarize(tl))
@@ -497,9 +497,9 @@ def cmd_investigate(args):
     tl = build_timeline(cloud, onprem, report, window_hours=args.window_hours) if (cloud or onprem) else {"chains": [], "notes": []}
     cases = build_cases(cloud, onprem, tl, report)
     os.makedirs(args.out, exist_ok=True)
-    with open(os.path.join(args.out, "cases.json"), "w") as fh:
+    with open(os.path.join(args.out, "cases.json"), "w", encoding="utf-8") as fh:
         json.dump(cases, fh, indent=1)
-    with open(os.path.join(args.out, "investigation.html"), "w") as fh:
+    with open(os.path.join(args.out, "investigation.html"), "w", encoding="utf-8") as fh:
         fh.write(render_investigation(cases, "", _investigation_nav(args.out), tl.get("notes")))
     if not cases:
         print("No decoy-touching sessions found: nothing to investigate. Give --cloudtrail and/or --opencanary logs.")
@@ -568,6 +568,11 @@ def main(argv=None):
     e.add_argument("--per-scenario", type=int, default=100); e.add_argument("--seed", type=int, default=7); e.set_defaults(fn=cmd_eval_detector)
     d = sub.add_parser("dashboard", help="report.json -> dashboard.html")
     d.add_argument("report"); d.add_argument("--out", default="dashboard.html"); d.set_defaults(fn=cmd_dashboard)
+    for stream in (sys.stdout, sys.stderr):      # a legacy Windows console cannot show every character: show "?" instead of crashing
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
     if not (argv if argv is not None else sys.argv[1:]):
         print(GUIDE)                  # no arguments: show where to start instead of an argparse error
         return 0

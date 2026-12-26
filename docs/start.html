@@ -19,8 +19,14 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px 10px;
 and plans <b>decoys</b> (fake keys, fake servers) on those paths. When someone touches a decoy, you get a <b>case file</b> about them and a checklist of what to fix.
 It only reads and writes files. It never deploys anything.</p>
 <h2>Try it (POC)</h2>
-<pre><code>pip install git+https://github.com/ZeroVectorLabs/anipot
-anipot demo --open</code></pre>
+<p><b>macOS / Linux</b> (Terminal). Works even if <code>pip</code> is &ldquo;not found&rdquo;:</p>
+<pre><code>python3 -m venv ~/anipot-env
+~/anipot-env/bin/pip install git+https://github.com/ZeroVectorLabs/anipot
+~/anipot-env/bin/anipot demo --open</code></pre>
+<p><b>Windows</b> (PowerShell; needs Python and Git):</p>
+<pre><code>py -m venv $HOMEnipot-env
+&amp; $HOMEnipot-env\Scripts\pip install git+https://github.com/ZeroVectorLabs/anipot
+&amp; $HOMEnipot-env\Scriptsnipot demo --open</code></pre>
 <p>That builds a full example from made-up data: the weak spots, the planned decoys, a pretend attacker getting caught, and the case file.</p>
 <h2>Use it on your own environment</h2>
 <div class="flow"><div class="step"><b>1 Scan</b><span><code>anipot scan my-folder</code><br>Terraform files and/or an nmap or CSV inventory. One environment per run.</span></div><div class="arrow">&rarr;</div>
@@ -37,8 +43,15 @@ anipot demo --open</code></pre>
 <p>אניפוט קורא את קבצי ה-Terraform והרשת שלך, ומראה <b>איפה תוקף יכול להכנס ולאאן הוא יכול להגיע</b>, ומתכנן <b>פיתיונות</b> (מפתחות ושרתים מזויפים) על המסלולים האלה.
 כשמישהו נוגע בפיתיון מקבלים <b>תיק חקירה</b> עליו ורשימת מה לתקן. הכלי רק קורא וכותב קבצים, ולא מפעיל שום דבר.</p>
 <h2>לנסות (POC)</h2>
-<pre dir="ltr"><code>pip install git+https://github.com/ZeroVectorLabs/anipot
-anipot demo --open</code></pre>
+<pre dir="ltr"><code># macOS / Linux
+python3 -m venv ~/anipot-env
+~/anipot-env/bin/pip install git+https://github.com/ZeroVectorLabs/anipot
+~/anipot-env/bin/anipot demo --open
+
+# Windows (PowerShell)
+py -m venv $HOMEnipot-env
+&amp; $HOMEnipot-env\Scripts\pip install git+https://github.com/ZeroVectorLabs/anipot
+&amp; $HOMEnipot-env\Scriptsnipot demo --open</code></pre>
 <p>זה בונה דוגמה שלמה מנתונים מזויפים: הנקודות החלשות, הפיתיונות המתוכננים, תוקף דמיוני שנתפס, ותיק החקירה.</p>
 <h2>לשימוש על הסביבה שלך</h2>
 <p dir="ltr" style="text-align:right"><code>anipot scan my-folder</code> &larr; סורק (סביבה אחת בכל הרצה)<br><code>anipot investigate --report out/report.json --cloudtrail logs --opencanary logs</code> &larr; כשנתפס מישהו</p>

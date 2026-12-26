@@ -183,7 +183,7 @@ def decoy_names_from_report(report_path: str) -> List[str]:
     """Cloud decoy names from the report.json that `anipot scan` wrote (cloud-only, combined or
     separate layouts; on-prem decoys are ignored)."""
     try:
-        with open(report_path) as fh:
+        with open(report_path, encoding="utf-8") as fh:
             return decoy_names_from_report_dict(json.load(fh))
     except (OSError, ValueError):
         return []
