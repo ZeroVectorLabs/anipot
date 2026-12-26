@@ -1,6 +1,6 @@
 """Anipot CLI.  scan: folder -> findings, paths, decoy Terraform.  replay: session -> HTML report.
-Read-only: nothing is ever deployed; output goes to files for human review."""
-import argparse, json, os, sys
+The planner is read-only: nothing is ever deployed; output goes to files for human review. `sensor` and `start` run a live honeypot that listens on ports."""
+import argparse, json, os, sys, threading, time
 from dataclasses import asdict
 
 from .parser import parse_folder_with_warnings
@@ -105,8 +105,10 @@ def _write_dashboard(out_dir):
 
 
 GUIDE = """Anipot: find the weak spots in your environment, plant decoys on the attack paths, and investigate who touches them.
-Anipot reads files and writes files. It never deploys anything. The only thing that touches other machines is `anipot discover --network ... --i-own-this-network`, which you must confirm.
+The planner reads files and writes files and never deploys anything. `sensor`/`start` listen for connections (fake services only). The only planner command that touches other machines is `anipot discover --network ... --i-own-this-network`, which you must confirm.
 
+  0. RUN IT LIVE  anipot start --open               a working honeypot on THIS computer + a live console of everyone who touches it
+                                                    (works on any machine: laptop, server, cloud VM, Raspberry Pi; no Terraform or cloud needed)
   1. TRY IT       anipot demo                       builds a full example (no setup, uses made-up data) and shows you where to look
   2. SCAN YOURS   anipot scan <your-folder>         a folder of Terraform (.tf) and/or a network inventory (nmap XML or CSV)
                                                     -> dashboard.html, assets.html, decoys.tf, decoys_onprem.json
@@ -254,6 +256,160 @@ def DISCOVER_PORTS(args):
     except ValueError:
         ports = []
     return [p for p in ports if 0 < p < 65536][:100] or DEFAULT_PORTS
+
+
+def _service_file(kind: str, args) -> str:
+    import shutil
+    exe = shutil.which("anipot") or "anipot"
+    cmd = "sensor --standard-ports --quiet --log %s" % ("C:\\ProgramData\\anipot\\events.jsonl" if kind == "windows" else "/var/lib/anipot/events.jsonl")
+    if args.forward:
+        cmd += " --forward %s" % args.forward
+    if kind == "systemd":
+        return ("# /etc/systemd/system/anipot-sensor.service   then:  systemctl daemon-reload && systemctl enable --now anipot-sensor\n"
+                "[Unit]\nDescription=Anipot honeypot sensor\nAfter=network.target\n\n[Service]\nExecStart=%s %s\nRestart=always\n"
+                "StateDirectory=anipot\nEnvironment=ANIPOT_TOKEN=put-your-token-here\nAmbientCapabilities=CAP_NET_BIND_SERVICE\n"
+                "NoNewPrivileges=true\nProtectSystem=strict\nProtectHome=true\nPrivateTmp=true\nReadWritePaths=/var/lib/anipot\n\n"
+                "[Install]\nWantedBy=multi-user.target\n" % (exe, cmd))
+    if kind == "launchd":
+        parts = "".join("    <string>%s</string>\n" % x for x in [exe] + cmd.split())
+        return ("<!-- /Library/LaunchDaemons/io.anipot.sensor.plist   then:  sudo launchctl load /Library/LaunchDaemons/io.anipot.sensor.plist -->\n"
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict>\n  <key>Label</key><string>io.anipot.sensor</string>\n"
+                "  <key>ProgramArguments</key><array>\n%s  </array>\n  <key>RunAtLoad</key><true/>\n  <key>KeepAlive</key><true/>\n</dict></plist>\n" % parts)
+    if kind == "windows":
+        return ("REM Run in an Administrator command prompt. Creates a task that starts the sensor at boot.\n"
+                "mkdir C:\\ProgramData\\anipot\n"
+                "schtasks /Create /TN AnipotSensor /SC ONSTART /RU SYSTEM /RL HIGHEST /TR \"\\\"%s\\\" %s\"\n"
+                "REM Remove later with:  schtasks /Delete /TN AnipotSensor /F\n" % (exe, cmd))
+    return ("docker build -t anipot .\n"
+            "docker run -d --name anipot-sensor --restart unless-stopped -p 22:2222 -p 80:8080 -p 21:2121 -p 23:2323 -p 6379:6380 -p 445:4450 \\\n"
+            "  -v anipot-data:/data -e ANIPOT_TOKEN=put-a-long-random-token-here anipot\n")
+
+
+def _token(args) -> str:
+    return getattr(args, "token", None) or os.environ.get("ANIPOT_TOKEN", "")
+
+
+def _run_sensor(args, extra_stop=None):
+    """Start the sensor; returns (sensor, sink) or an exit code."""
+    import socket
+    from . import sensor as sn
+    try:
+        services = sn.parse_services(args.services, args.standard_ports)
+        alerter = sn.Alerter(args.webhook) if args.webhook else None
+        fwd = sn.Forwarder(args.forward, _token(args)) if args.forward else None
+    except ValueError as exc:
+        print(str(exc))
+        return 2
+    name = args.name or "sensor-" + socket.gethostname().split(".")[0]
+    sink = sn.EventSink(args.log, name, alerter, fwd, quiet=args.quiet)
+    sensor = sn.Sensor(services, sink, args.bind)
+    live = sensor.start()
+    for e in sensor.errors:
+        print("WARNING:", e)
+    if not live:
+        print("No service could start, so nothing is listening.")
+        return 1
+    print("Sensor %s is LISTENING on %s: %s" % (name, args.bind, ", ".join("%s:%d" % (n, p) for n, ps in live.items() for p in ps)))
+    print("Events go to %s%s%s" % (args.log, " and the webhook" if alerter else "", " and %s" % args.forward if fwd else ""))
+    if args.bind in ("0.0.0.0", "::"):
+        print("It accepts connections from the whole network. These are fake services with no shell, but only run it where you intend to attract visitors.")
+    return sensor, sink
+
+
+def cmd_sensor(args):
+    """Run a live honeypot sensor on this computer, VM or server."""
+    if args.print_service:
+        print(_service_file(args.print_service, args))
+        return 0
+    res = _run_sensor(args)
+    if isinstance(res, int):
+        return res
+    sensor, sink = res
+    print("Press Ctrl+C to stop.\n")
+    try:
+        deadline = time.time() + args.duration if args.duration else None
+        while deadline is None or time.time() < deadline:
+            time.sleep(0.5)
+    except KeyboardInterrupt:
+        pass
+    sensor.stop()
+    print("\nStopped after %d events." % sink.count)
+    return 0
+
+
+def cmd_console(args):
+    """Serve the live case console (and collect events from remote sensors)."""
+    from .console import ConsoleError, make_server
+    report = None
+    if args.report:
+        try:
+            report = json.load(open(args.report, encoding="utf-8"))
+        except (OSError, ValueError):
+            print("Could not read --report; continuing without it.")
+    try:
+        srv = make_server(args.log, args.host, args.port, _token(args), report)
+    except ConsoleError as exc:
+        print(str(exc))
+        return 2
+    except OSError as exc:
+        print("Could not start the console on %s:%d (%s)." % (args.host, args.port, exc.strerror or exc))
+        return 1
+    tok = _token(args)
+    url = "http://%s:%d/%s" % (args.host if args.host != "0.0.0.0" else "<this-computer-address>", srv.server_address[1], "?token=" + tok if tok else "")
+    print("Console running: %s\nSensors can send events to: http://%s:%d  (use --forward and --token)\nCtrl+C to stop." % (url, args.host, srv.server_address[1]))
+    try:
+        if args.duration:
+            threading.Timer(args.duration, srv.shutdown).start()
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    srv.server_close()
+    return 0
+
+
+def cmd_start(args):
+    """The simplest working system: a sensor AND its live console, on this computer, in one command."""
+    from .console import ConsoleError, make_server
+    res = _run_sensor(args)
+    if isinstance(res, int):
+        return res
+    sensor, sink = res
+    try:
+        srv = make_server(args.log, args.console_host, args.console_port, _token(args), None)
+    except (ConsoleError, OSError) as exc:
+        print("Console could not start: %s" % exc)
+        sensor.stop()
+        return 1
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    tok = _token(args)
+    url = "http://%s:%d/%s" % ("127.0.0.1" if args.console_host in ("127.0.0.1", "0.0.0.0") else args.console_host, srv.server_address[1], "?token=" + tok if tok else "")
+    print("\nLIVE CONSOLE%s: %s\nVisitors appear there within seconds. Ctrl+C to stop.\n" % (" (this computer only)" if args.console_host == "127.0.0.1" else "", url))
+    if args.open:
+        import webbrowser
+        webbrowser.open(url)
+    try:
+        deadline = time.time() + args.duration if args.duration else None
+        while deadline is None or time.time() < deadline:
+            time.sleep(0.5)
+    except KeyboardInterrupt:
+        pass
+    srv.shutdown()
+    sensor.stop()
+    print("\nStopped after %d events." % sink.count)
+    return 0
+
+
+def _sensor_args(sp, with_service_file=True):
+    sp.add_argument("--services", default="all", help="comma list: ssh,http,ftp,telnet,redis,smb or name:port (tcp needs a port). Default: all")
+    sp.add_argument("--standard-ports", action="store_true", help="use 22/80/21/23/6379/445 instead of high ports (needs administrator/root)")
+    sp.add_argument("--bind", default="0.0.0.0", help="address to listen on (default: every interface)")
+    sp.add_argument("--name", help="sensor name shown in cases (default: sensor-<hostname>)")
+    sp.add_argument("--log", default="anipot-events.jsonl", help="event log file (JSON lines)")
+    sp.add_argument("--webhook", help="http(s) URL that gets a Slack-style JSON message on the first touch from each address")
+    sp.add_argument("--forward", help="URL of a console to send events to, e.g. http://10.0.0.5:8686")
+    sp.add_argument("--token", help="shared secret for --forward (or set ANIPOT_TOKEN)")
+    sp.add_argument("--quiet", action="store_true", help="do not print each event")
+    sp.add_argument("--duration", type=float, help="stop after this many seconds (default: run until Ctrl+C)")
 
 
 def cmd_eval_detector(args):
@@ -552,6 +708,19 @@ def main(argv=None):
     i.add_argument("--decoy", action="append", help="decoy name to keep (repeatable)")
     i.add_argument("--gap-minutes", type=float, default=30); i.add_argument("--window-hours", type=float, default=24)
     i.add_argument("--out", default="anipot_investigation"); i.set_defaults(fn=cmd_investigate)
+    sn = sub.add_parser("sensor", help="run a LIVE honeypot sensor here (fake ssh/http/ftp/telnet/redis/smb); logs every visitor")
+    _sensor_args(sn)
+    sn.add_argument("--print-service", choices=["systemd", "launchd", "windows", "docker"], help="print a file/commands to run the sensor at boot, then exit")
+    sn.set_defaults(fn=cmd_sensor)
+    cs = sub.add_parser("console", help="serve the live case console and collect events from sensors")
+    cs.add_argument("--log", default="anipot-events.jsonl"); cs.add_argument("--host", default="127.0.0.1"); cs.add_argument("--port", type=int, default=8686)
+    cs.add_argument("--token", help="required if --host is not 127.0.0.1 (or set ANIPOT_TOKEN)"); cs.add_argument("--report", help="report.json from `anipot scan` for extra context")
+    cs.add_argument("--duration", type=float, help="stop after this many seconds"); cs.set_defaults(fn=cmd_console)
+    st = sub.add_parser("start", help="THE SIMPLE WAY: run a live sensor plus its console on this computer")
+    _sensor_args(st)
+    st.add_argument("--console-host", default="127.0.0.1", help="address for the console (0.0.0.0 needs a token)")
+    st.add_argument("--console-port", type=int, default=8686); st.add_argument("--open", action="store_true", help="open the console in your browser")
+    st.set_defaults(fn=cmd_start)
     dm = sub.add_parser("demo", help="build a full example on made-up data, no setup needed")
     dm.add_argument("--out", default="anipot-demo"); dm.add_argument("--open", action="store_true", help="open the dashboard in your browser")
     dm.set_defaults(fn=cmd_demo)
@@ -570,7 +739,7 @@ def main(argv=None):
     d.add_argument("report"); d.add_argument("--out", default="dashboard.html"); d.set_defaults(fn=cmd_dashboard)
     for stream in (sys.stdout, sys.stderr):      # a legacy Windows console cannot show every character: show "?" instead of crashing
         try:
-            stream.reconfigure(errors="replace")
+            stream.reconfigure(errors="replace", line_buffering=True)
         except (AttributeError, ValueError):
             pass
     if not (argv if argv is not None else sys.argv[1:]):

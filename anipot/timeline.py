@@ -50,6 +50,10 @@ def classify(source: str, action: str) -> Tuple[str, str]:
         return "credential-access", "T1110 Brute Force"
     if a in ("ssh:new_connection", "ssh:version_sent", "port:syn") or a.startswith("http:get"):
         return "discovery", "T1046 Network Service Discovery"
+    if a.startswith(("redis:auth", "ftp:user")) or a.endswith(":auth"):
+        return "credential-access", "T1110 Brute Force"
+    if a.endswith((":new_connection", ":client_banner", ":connection", ":empty_request")) or a.startswith("redis:"):
+        return "discovery", "T1046 Network Service Discovery"
     if a == "smb:file_open":
         return "collection", "T1039 Data from Network Shared Drive"
     if a == "rdp:connection":

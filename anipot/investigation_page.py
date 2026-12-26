@@ -55,7 +55,7 @@ function list() {
   const q = document.getElementById('q').value.toLowerCase(), el = document.getElementById('list'); el.replaceChildren();
   const C = D.cases.map((c, i) => [c, i]).filter(p => !q || JSON.stringify(p[0]).toLowerCase().includes(q));
   document.getElementById('n').textContent = C.length + ' of ' + D.cases.length;
-  if (!C.length) el.appendChild($('div', 'empty', D.cases.length ? 'No case matches.' : 'No decoy was touched in the logs you gave. Nothing to investigate.'));
+  if (!C.length) el.appendChild($('div', 'empty', D.cases.length ? 'No case matches.' : D.empty));
   C.forEach(p => { const c = p[0], d = $('div', 'case' + (p[1] === cur ? ' on' : '')); const b = $('b'); b.appendChild(pill(c.severity)); b.appendChild(document.createTextNode(c.id)); d.appendChild(b);
     d.appendChild($('small', '', c.title)); d.appendChild($('small', '', when(c.first_seen))); d.addEventListener('click', () => { cur = p[1]; list(); file(); }); el.appendChild(d); });
 }
@@ -94,14 +94,25 @@ function file() {
     d.appendChild(b); f.appendChild(d); });
 }
 document.getElementById('q').addEventListener('input', list); list(); file();
+__LIVE__
 </script></body></html>
 """
 
 
-def render_investigation(cases: list, title: str = "", nav: dict = None, notes: list = None) -> str:
+LIVE_JS = """if (D.live) setInterval(async () => { try {
+  const r = await fetch('cases.json' + location.search, {cache: 'no-store'}); if (!r.ok) return; const j = await r.json();
+  const changed = JSON.stringify(j.cases) !== JSON.stringify(D.cases) || j.limits !== D.limits; if (!changed) return;
+  const id = (D.cases[cur] || {}).id; D.cases = j.cases; D.limits = j.limits; const i = D.cases.findIndex(c => c.id === id); cur = i >= 0 ? i : 0; list(); file();
+} catch (e) {} }, 5000);"""
+
+
+def render_investigation(cases: list, title: str = "", nav: dict = None, notes: list = None, live: bool = False,
+                         limits: str = "") -> str:
     nav = nav or {"dashboard": "dashboard.html", "assets": "assets.html", "investigation": "investigation.html"}
-    limits = " ".join(notes or []) or "Links are evidence-based; verdicts are weak evidence."
-    data = {"cases": cases, "note": SAMPLE_NOTE, "limits": limits}
-    return (PAGE.replace("__BASE__", BASE_CSS)
+    limits = limits or " ".join(notes or []) or "Links are evidence-based; verdicts are weak evidence."
+    empty = ("No visitors yet. The sensor is listening; the first one to touch a decoy appears here within seconds." if live else
+             "No decoy was touched in the logs you gave. Nothing to investigate. (Run `anipot investigate --report <out>/report.json --cloudtrail <logs> --opencanary <logs>` once you have logs.)")
+    data = {"cases": cases, "note": SAMPLE_NOTE, "limits": limits, "live": live, "empty": empty}
+    return (PAGE.replace("__LIVE__", LIVE_JS if live else "").replace("__BASE__", BASE_CSS)
             .replace("__TOPBAR__", topbar("investigation", nav, title or "investigation", "Filter cases by IP, key, decoy or action..."))
             .replace("__DATA__", _embed(data)))

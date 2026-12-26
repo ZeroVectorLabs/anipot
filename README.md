@@ -1,16 +1,50 @@
 # Anipot
 
-**Point it at your infrastructure. It finds the weak spots, works out how an attacker would walk through them, and plans honeypot decoys on those paths.**
-When a decoy gets touched, Anipot turns the logs into one attacker timeline, with a cautious "likely AI agent" signal.
+**A honeypot you can run, with an investigation area for whoever touches it.**
+`anipot start` puts fake SSH, web, FTP, telnet, Redis and file-share services on a computer, VM or cloud server, logs what a visitor does,
+and builds a case file on each one live: what they touched, a cautious "likely AI agent" signal, and a remediation checklist.
+It does not need Terraform, AWS or any setup. A separate planner (`anipot scan`) reads your Terraform and network inventory and suggests
+where to place decoys.
 
 > **Status: working prototype.** Everything has been tested on small synthetic lab environments only, never on real
 > infrastructure, real attackers or a live AWS account. Read [What it does not do](#what-it-does-not-do) before relying on it.
 
-**Safety model:** Anipot is read-only. It reads files you give it and writes files for you to review. It never runs
-`terraform apply`, never calls AWS, and never deploys a decoy. Deploying is a human step. The **one** exception is the opt-in
+**Safety model:** the *planner* (`scan`, `investigate`, `timeline`, `demo`) is read-only: it reads files you give it and writes files for you to review. It never runs
+`terraform apply`, never calls AWS, and never deploys a decoy. Deploying is a human step. There are two exceptions. `anipot sensor` / `anipot start` run the live honeypot, which
+**listens on ports and accepts connections from other machines** (fake services only, see [Run it live](#run-it-live)). And the opt-in
 `anipot discover` ([below](#discover-your-own-computer-and-network)), which you must confirm before it touches any other machine.
 
-## Quick start
+## Run it live
+
+```bash
+anipot start --open
+```
+
+That starts a sensor and its live console on this computer. Visitors appear in the console as cases, each with a timeline, the
+"likely AI agent" signal and a remediation checklist. By default the sensor uses high ports (ssh 2222, http 8080, ftp 2121, telnet 2323,
+redis 6380, smb 4450) so it needs no administrator rights; `--standard-ports` uses the real ones (22, 80, 21, 23, 6379, 445).
+
+| You want | Command |
+|---|---|
+| Try it on this computer | `anipot start --open` |
+| A sensor on a server or cloud VM | `anipot sensor --standard-ports --log /var/lib/anipot/events.jsonl` |
+| Run it at boot | `anipot sensor --print-service systemd` (or `launchd`, `windows`, `docker`) and follow the printed steps |
+| One console for many sensors | console: `anipot console --host 0.0.0.0 --token <long random>`; each sensor: `anipot sensor --forward http://<console>:8686 --token <same>` |
+| Be told on the first touch | `anipot sensor --webhook <Slack-style webhook URL>` |
+| In a container | `docker build -t anipot .`, then the `docker run` line in the Dockerfile |
+
+**What the sensor does.** It answers just enough to look real (an OpenSSH banner, a fake intranet login page with a bait file, FTP and telnet
+logins that always fail, a Redis that wants authentication) and records each connection, login attempt (username and password *length* only),
+path and command. It never executes, evaluates or stores anything it receives, serves nothing from your disk, and drops connections beyond a cap.
+The console listens on this computer only unless you give it a token, and refuses to face the network without one.
+
+**What has and has not been tested.**
+- The test suite (130 tests) passes on macOS. It attacks the running sensor and console with real sockets, including malformed and oversized input.
+- I also ran the sensor on this Mac and hit it with real `curl`, `ssh` and `nc`; the case file appeared in the console as expected.
+- **Not yet verified:** Linux and Windows (the CI workflow will be the first run there), the Docker image (never built, no Docker daemon was available), the boot-time service files, and any real attacker or internet exposure.
+- These are low-interaction decoys: they see probes, logins and commands, but a visitor never gets a shell, so the AI-agent verdict has less to go on than on a high-interaction trap. Expose the sensor to the internet only on purpose.
+
+## Plan where to put decoys (scan, discover, demo)
 
 Works on **macOS, Linux and Windows** (Python 3.9+ and Git). Use a virtual environment: it works even when `pip` is not on your PATH.
 

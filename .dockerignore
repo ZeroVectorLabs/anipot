@@ -1,0 +1,10 @@
+.git
+.venv
+out
+docs
+tests
+fixtures
+anipot-demo
+__pycache__
+*.egg-info
+build

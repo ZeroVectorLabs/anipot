@@ -163,8 +163,15 @@ def remediation(case: dict) -> List[dict]:
                 "SELECT eventtime, eventsource, eventname, sourceipaddress, useragent FROM cloudtrail_logs "
                 "WHERE useridentity.accesskeyid = '%s' ORDER BY eventtime" % k)
     for ip in _uniq(i for i in ips if i):
-        add("Hunt", "Search all logs for %s" % ip, "Look for earlier recon or successful logins from the same address before this case started.",
-            "SELECT eventtime, eventname, useridentity.arn FROM cloudtrail_logs WHERE sourceipaddress = '%s' ORDER BY eventtime" % ip)
+        if "cloud" in case["sources"]:
+            add("Hunt", "Search all logs for %s" % ip, "Look for earlier recon or successful logins from the same address before this case started.",
+                "SELECT eventtime, eventname, useridentity.arn FROM cloudtrail_logs WHERE sourceipaddress = '%s' ORDER BY eventtime" % ip)
+        else:
+            add("Hunt", "Search your REAL systems' logs for %s (firewall, VPN, web server, SSH/auth logs)" % ip,
+                "Whoever touched a decoy has probably touched real machines too, and those are the ones that matter. "
+                "Look for earlier connections and any successful login from this address.", manual=True)
+            add("Hunt", "Find out whose address %s is" % ip,
+                "A colleague, your own scanner or a pen-test would look the same. Check your asset list and any security-testing schedule before reacting.", manual=True)
 
     if case["exposure"]["downstream"]:
         add("Hunt", "Check the assets they could reach next: " + ", ".join(case["exposure"]["downstream"][:6]),

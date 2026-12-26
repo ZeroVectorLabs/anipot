@@ -77,7 +77,7 @@ def index() -> str:
 <h1>Anipot</h1><div class="tag">Scan your environment. Find the weak spots. Plant decoys where attackers will actually walk.</div>
 <p>Anipot reads Terraform and on-prem network inventories, works out attack paths (including ones that cross from the data center
 into the cloud), plans honeypot decoys on those paths, and turns decoy hits from CloudTrail and OpenCanary logs into one attacker
-timeline with a cautious &ldquo;likely AI agent&rdquo; signal. It never deploys anything. By default it only reads files; the one opt-in exception is <code>anipot discover</code>, which probes a network only after you confirm you own it.</p>
+timeline with a cautious &ldquo;likely AI agent&rdquo; signal. The planner never deploys anything and only reads files; the separate live sensor (<code>anipot start</code>) listens on ports with fake services; the one opt-in exception is <code>anipot discover</code>, which probes a network only after you confirm you own it.</p>
 <div class="grid"><a class="c" href="start.html" style="border-color:#7b4cff"><b>Start here (EN + עברית)</b><span>What it is, a one-command POC, and how to use it on your own environment</span></a></div>
 <h2>Scan results (four lab environments)</h2><div class="grid">%s</div>
 <h2>When a decoy is touched</h2><div class="grid">
@@ -94,7 +94,11 @@ systems or real attackers. Regenerate with <code>python scripts/build_pages.py</
 def start_page() -> str:
     return page("Start here - Anipot", """
 <h1>Start here</h1><div class="tag">Five minutes, no setup, no real data.</div>
-<h2>What it is</h2>
+<h2>The live honeypot</h2>
+<p>One command starts a honeypot on a computer, VM or cloud server, with a live console that builds a <b>case file</b> on whoever touches it. No Terraform, no cloud account.</p>
+<pre><code>~/anipot-env/bin/anipot start --open</code></pre>
+<p>On Windows: <code>&amp; $HOME\\anipot-env\\Scripts\\anipot start --open</code>. To run it at boot, <code>anipot sensor --print-service systemd</code> (or <code>launchd</code>, <code>windows</code>, <code>docker</code>) prints the steps. It serves fake services only: no shell, nothing a visitor sends is run, passwords are never stored. So far it has been tested on macOS only; Linux, Windows and Docker are untested.</p>
+<h2>The planner</h2>
 <p>Anipot reads your Terraform and network inventory, shows you <b>where an attacker could get in and how far they could go</b>,
 and plans <b>decoys</b> (fake keys, fake servers) on those paths. When someone touches a decoy, you get a <b>case file</b> about them and a checklist of what to fix.
 It only reads and writes files. It never deploys anything.</p>
@@ -104,9 +108,9 @@ It only reads and writes files. It never deploys anything.</p>
 ~/anipot-env/bin/pip install git+https://github.com/ZeroVectorLabs/anipot
 ~/anipot-env/bin/anipot demo --open</code></pre>
 <p><b>Windows</b> (PowerShell; needs Python and Git):</p>
-<pre><code>py -m venv $HOME\anipot-env
-&amp; $HOME\anipot-env\Scripts\pip install git+https://github.com/ZeroVectorLabs/anipot
-&amp; $HOME\anipot-env\Scripts\anipot demo --open</code></pre>
+<pre><code>py -m venv $HOME\\anipot-env
+&amp; $HOME\\anipot-env\\Scripts\\pip install git+https://github.com/ZeroVectorLabs/anipot
+&amp; $HOME\\anipot-env\\Scripts\\anipot demo --open</code></pre>
 <p>That builds a full example from made-up data: the weak spots, the planned decoys, a pretend attacker getting caught, and the case file.</p>
 <h2>Use it on your own environment</h2>
 <div class="flow"><div class="step"><b>1 Scan</b><span><code>anipot scan my-folder</code><br>Terraform files and/or an nmap or CSV inventory. One environment per run.</span></div><div class="arrow">&rarr;</div>
@@ -129,9 +133,9 @@ python3 -m venv ~/anipot-env
 ~/anipot-env/bin/anipot demo --open
 
 # Windows (PowerShell)
-py -m venv $HOME\anipot-env
-&amp; $HOME\anipot-env\Scripts\pip install git+https://github.com/ZeroVectorLabs/anipot
-&amp; $HOME\anipot-env\Scripts\anipot demo --open</code></pre>
+py -m venv $HOME\\anipot-env
+&amp; $HOME\\anipot-env\\Scripts\\pip install git+https://github.com/ZeroVectorLabs/anipot
+&amp; $HOME\\anipot-env\\Scripts\\anipot demo --open</code></pre>
 <p>זה בונה דוגמה שלמה מנתונים מזויפים: הנקודות החלשות, הפיתיונות המתוכננים, תוקף דמיוני שנתפס, ותיק החקירה.</p>
 <h2>לשימוש על הסביבה שלך</h2>
 <p dir="ltr" style="text-align:right"><code>anipot scan my-folder</code> &larr; סורק (סביבה אחת בכל הרצה)<br><code>anipot investigate --report out/report.json --cloudtrail logs --opencanary logs</code> &larr; כשנתפס מישהו</p>
