@@ -77,7 +77,7 @@ def index() -> str:
 <h1>Anipot</h1><div class="tag">Scan your environment. Find the weak spots. Plant decoys where attackers will actually walk.</div>
 <p>Anipot reads Terraform and on-prem network inventories, works out attack paths (including ones that cross from the data center
 into the cloud), plans honeypot decoys on those paths, and turns decoy hits from CloudTrail and OpenCanary logs into one attacker
-timeline with a cautious &ldquo;likely AI agent&rdquo; signal. It never deploys anything and never contacts your systems.</p>
+timeline with a cautious &ldquo;likely AI agent&rdquo; signal. It never deploys anything. By default it only reads files; the one opt-in exception is <code>anipot discover</code>, which probes a network only after you confirm you own it.</p>
 <div class="grid"><a class="c" href="start.html" style="border-color:#7b4cff"><b>Start here (EN + עברית)</b><span>What it is, a one-command POC, and how to use it on your own environment</span></a></div>
 <h2>Scan results (four lab environments)</h2><div class="grid">%s</div>
 <h2>When a decoy is touched</h2><div class="grid">
@@ -143,7 +143,7 @@ Links come from an optional <code>links.json</code>, from hosts tagged <code>aws
 <p>Sessions from CloudTrail and OpenCanary are linked only on evidence: the same source IP, or a boundary-canary key plus a nearby on-prem decoy hit.
 Sessions without evidence stay separate; nothing is merged because two events were close in time.</p>
 <h2>Safety model</h2><ul>
-<li>It reads files you give it and writes files for you to review. It never runs <code>terraform apply</code>, never calls AWS and never scans your network.</li>
+<li>It reads files you give it and writes files for you to review. It never runs <code>terraform apply</code> and never calls AWS. The one exception is <code>anipot discover</code>: it reads this computer&rsquo;s hardware and open ports, and probes other machines only with <code>--network</code> plus <code>--i-own-this-network</code>, private ranges only, at most 1024 addresses, plain TCP connects, no logins and no exploits.</li>
 <li>The investigation page&rsquo;s remediation checklist is advice only. Anipot runs none of it, and every value copied into a suggested command is validated first.</li>
 <li>Decoys carry no real permissions, no real secrets and no real ARNs. Deploy them in an isolated account or VLAN.</li>
 <li>Event text from logs is treated as hostile. The pages never insert it as markup.</li>

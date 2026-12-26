@@ -7,7 +7,8 @@ When a decoy gets touched, Anipot turns the logs into one attacker timeline, wit
 > infrastructure, real attackers or a live AWS account. Read [What it does not do](#what-it-does-not-do) before relying on it.
 
 **Safety model:** Anipot is read-only. It reads files you give it and writes files for you to review. It never runs
-`terraform apply`, never calls AWS, never scans your network, and never deploys a decoy. Deploying is a human step.
+`terraform apply`, never calls AWS, and never deploys a decoy. Deploying is a human step. The **one** exception is the opt-in
+`anipot discover` ([below](#discover-your-own-computer-and-network)), which you must confirm before it touches any other machine.
 
 ## Quick start
 
@@ -24,7 +25,7 @@ From a clone, for development:
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt -r requirements-dev.txt
-.venv/bin/python -m pytest -q                       # 90 tests
+.venv/bin/python -m pytest -q                       # 101 tests
 
 # 1. Scan the hybrid lab (Terraform + on-prem inventory) -> findings, attack paths, decoys, dashboard
 .venv/bin/python -m anipot scan fixtures/hybrid --out out
@@ -38,6 +39,26 @@ python3 -m venv .venv
 
 Open `out/dashboard.html`, `out/assets.html` and `out/timeline/timeline.html` in a browser. Both are single self-contained files that make no
 network requests. A static demo of both is in [`docs/`](docs/index.html) (see [GitHub Pages](#github-pages-demo)).
+
+## Discover your own computer and network
+
+Do not want to write an inventory by hand? `anipot discover` builds one, then scans it and tells you where to put honeypots:
+
+```bash
+anipot discover                                          # this computer only (read-only): hardware, open ports, what is exposed
+anipot discover --network auto --i-own-this-network      # also find other devices on your own network and recommend decoys
+anipot discover --network 192.168.1.0/24 --i-own-this-network --entry 192.168.1.1   # name the host that really faces the internet
+```
+
+- **Hardware:** OS, CPUs, memory, disk, network addresses and the services this computer offers to the network (`hardware.json`).
+- **Network:** plain TCP connects to about 30 common ports on the range you name, then a reverse-DNS lookup of hosts that answered. No logins, no
+  payloads, no exploits. It cannot see hosts that filter every probed port, and it cannot tell a PC from a printer except by its open ports.
+- **Guard rails:** probing needs `--network` **and** `--i-own-this-network`; only private ranges (10.x, 172.16-31.x, 192.168.x) are accepted; at most 1024 addresses.
+  Only scan networks you own or are authorized to test.
+- **Result:** `inventory.csv` (the same format `anipot scan` reads), the dashboard and assets pages, `decoys_onprem.json`, and a printed
+  "where to put honeypots" list with the reason for each.
+- **Assumption to know about:** nothing says which host faces the internet, so this computer is treated as the place a breach starts
+  ("assume breach"). Name the real internet-facing hosts with `--entry`.
 
 ## How it works
 

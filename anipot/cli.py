@@ -105,11 +105,13 @@ def _write_dashboard(out_dir):
 
 
 GUIDE = """Anipot: find the weak spots in your environment, plant decoys on the attack paths, and investigate who touches them.
-Anipot only reads files and writes files. It never deploys anything and never touches your systems.
+Anipot reads files and writes files. It never deploys anything. The only thing that touches other machines is `anipot discover --network ... --i-own-this-network`, which you must confirm.
 
   1. TRY IT       anipot demo                       builds a full example (no setup, uses made-up data) and shows you where to look
   2. SCAN YOURS   anipot scan <your-folder>         a folder of Terraform (.tf) and/or a network inventory (nmap XML or CSV)
                                                     -> dashboard.html, assets.html, decoys.tf, decoys_onprem.json
+  2b. DISCOVER    anipot discover                   inventories THIS computer (read-only). Add  --network auto --i-own-this-network
+                                                    to find other devices on your own network and get decoy recommendations
   3. WHEN CAUGHT  anipot investigate --report <out>/report.json --cloudtrail <logs> --opencanary <logs>
                                                     -> investigation.html: a case file per attacker + a remediation checklist
 
@@ -169,6 +171,74 @@ def cmd_demo(args):
     if args.open:
         webbrowser.open("file://" + os.path.join(out, "dashboard.html"))
     return 0
+
+
+def cmd_discover(args):
+    """Inventory this computer and (opt-in) probe a network you own, then scan the result and say where to put decoys."""
+    from . import discover as d
+    os.makedirs(args.out, exist_ok=True)
+    local = d.local_inventory()
+    d.write_hardware(local, os.path.join(args.out, "hardware.json"))
+    mem = ("%s GB RAM" % local["memory_gb"]) if local.get("memory_gb") else "RAM unknown"
+    print("THIS COMPUTER: %s | %s | %s CPUs, %s | address %s" % (local["hostname"], local["os"], local["cpu_count"], mem, local["primary_ip"] or "unknown"))
+    exposed = [r for r in local["listening"] if r["exposed"]]
+    print("  %d service(s) open to the network, %d only on this computer" % (len(exposed), len(local["listening"]) - len(exposed)))
+    for note in d.local_exposure(local):
+        print("  - " + note)
+    hosts = []
+    if args.network:
+        try:
+            net = d.check_target(args.network, args.i_own_this_network, local["primary_ip"])
+        except d.DiscoverError as exc:
+            print(str(exc))
+            return 2
+        ports = DISCOVER_PORTS(args)
+        print("\nProbing %s (%d addresses, %d common ports, plain TCP connects only; no logins, no exploits)..." %
+              (net, net.num_addresses, len(ports)))
+        hosts = d.scan_network(net, ports, timeout=args.timeout)
+        print("Found %d host(s) answering." % len(hosts))
+    else:
+        print("\nOnly this computer was inventoried. To find other devices on your network add:  --network auto --i-own-this-network")
+    rows = d.build_inventory(hosts, local, args.entry)
+    d.write_inventory(rows, os.path.join(args.out, "inventory.csv"))
+    print("-> %s/inventory.csv (%d host(s)) and hardware.json" % (args.out, len(rows)))
+    if args.no_scan:
+        return 0
+    if len(rows) < 2:
+        print("Need at least 2 hosts to find attack paths between them, so no decoy recommendations yet.")
+        return 0
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        rc = main(["scan", args.out, "--out", args.out, "--mode", "onprem"])
+    if rc not in (0, None):
+        print("Scan failed.")
+        return rc
+    rep = json.load(open(os.path.join(args.out, "report.json")))
+    sec = rep.get("onprem") or rep.get("combined") or rep
+    print("\nWHERE TO PUT HONEYPOTS (recommendations; nothing is deployed):")
+    if not sec.get("decoys"):
+        print("  none: no attack path to a valuable host was found in what was discovered.")
+    for dcy in sec.get("decoys", []):
+        print("  - %s next to %s" % (dcy["name"], dcy["near_asset"]))
+        print("      %s" % dcy.get("rationale", ""))
+    if sec.get("paths"):
+        print("\nBiggest path: " + " -> ".join(sec["paths"][0]["nodes"]))
+    print("\nOpen %s/dashboard.html and assets.html; decoy config: %s/decoys_onprem.json" % (args.out, args.out))
+    print("Note: nothing says which hosts face the internet, so this computer is treated as where a breach starts. "
+          "Use --entry <ip> to name the real internet-facing hosts.")
+    return 0
+
+
+def DISCOVER_PORTS(args):
+    from .discover import DEFAULT_PORTS
+    if not args.ports:
+        return DEFAULT_PORTS
+    try:
+        ports = sorted({int(x) for x in args.ports.split(",") if x.strip()})
+    except ValueError:
+        ports = []
+    return [p for p in ports if 0 < p < 65536][:100] or DEFAULT_PORTS
 
 
 def cmd_eval_detector(args):
@@ -470,6 +540,15 @@ def main(argv=None):
     dm = sub.add_parser("demo", help="build a full example on made-up data, no setup needed")
     dm.add_argument("--out", default="anipot-demo"); dm.add_argument("--open", action="store_true", help="open the dashboard in your browser")
     dm.set_defaults(fn=cmd_demo)
+    dv = sub.add_parser("discover", help="inventory this computer and (opt-in) a network you own, then recommend where to put decoys")
+    dv.add_argument("--out", default="anipot-discover")
+    dv.add_argument("--network", help="range to probe, e.g. 192.168.1.0/24, or 'auto' for this computer's /24 (private ranges only, max 1024 addresses)")
+    dv.add_argument("--i-own-this-network", action="store_true", help="REQUIRED to probe: you own or are authorized to test this network")
+    dv.add_argument("--entry", action="append", help="IP of a host that really faces the internet (repeatable); otherwise this computer is the assumed foothold")
+    dv.add_argument("--ports", help="comma-separated TCP ports to try instead of the default list")
+    dv.add_argument("--timeout", type=float, default=0.5, help="seconds per connection attempt")
+    dv.add_argument("--no-scan", action="store_true", help="only write inventory.csv and hardware.json")
+    dv.set_defaults(fn=cmd_discover)
     e = sub.add_parser("eval-detector", help="score the AI-agent detector on a labeled synthetic set")
     e.add_argument("--per-scenario", type=int, default=100); e.add_argument("--seed", type=int, default=7); e.set_defaults(fn=cmd_eval_detector)
     d = sub.add_parser("dashboard", help="report.json -> dashboard.html")

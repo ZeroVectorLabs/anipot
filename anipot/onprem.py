@@ -1,6 +1,6 @@
 """On-prem / standalone network parser: nmap XML and CSV inventory -> Graph. Stdlib only.
 
-Read-only: only reads files it is given, never scans or touches the network.
+Read-only: only reads files it is given, never scans or touches the network (discovery lives in discover.py).
 Lateral-movement model: host A reaches host B when they share a subnet (an empty subnet means one
 flat network) and B exposes a lateral service. Jump hosts / bastions (and domain controllers'
 admin tooling is NOT assumed) additionally bridge across subnets.
@@ -225,7 +225,7 @@ def parse_network(path: str) -> Graph:
         attrs.update(_role_flags(r))
         if _is_jump(r):
             attrs["_jump"] = True
-        if r.tags & {"dmz", "internet"}:
+        if r.tags & {"dmz", "internet", "foothold"}:
             attrs["_internet_ports"] = sorted(r.ports)
         weak = []
         if 23 in r.ports or "telnet" in r.svc_names:
@@ -245,7 +245,8 @@ def parse_network(path: str) -> Graph:
     lateral = LATERAL_PORTS | DB_PORTS
     for hid, r, attrs in hosts:
         if "_internet_ports" in attrs:
-            g.add_edge("internet", hid, "reaches", "internet-facing host")
+            g.add_edge("internet", hid, "reaches",
+                       "assumed attacker foothold (breach starts here)" if "foothold" in g.assets[hid].tags else "internet-facing host")
     for sid, sr, sa in hosts:
         for did, dr, da in hosts:
             if sid == did or not (set(da["ports"]) & lateral):
