@@ -1,0 +1,45 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Start here - Anipot</title><style>body{margin:0;min-height:100vh;color:#f1eefc;font:16px/1.6 "Avenir Next",-apple-system,Segoe UI,Roboto,sans-serif;padding:40px 20px;
+background:radial-gradient(1200px 700px at 8% 0,#6a2cf0 0,transparent 60%),radial-gradient(900px 700px at 100% 100%,#3a1a8f 0,transparent 55%),#1a0b4a}
+main{max-width:900px;margin:auto;background:#0b0818;border-radius:36px;padding:44px;box-shadow:0 30px 80px #0008}
+h1{font-size:40px;margin:0 0 6px}h2{font-size:22px;margin:30px 0 8px}p,li{color:#cfc9ea}.tag{color:#8f88b5}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:22px 0}
+a.c{display:block;background:#1a1340;border-radius:22px;padding:20px;color:#f1eefc;text-decoration:none;border:1px solid #2f2766}
+a.c:hover{border-color:#7b4cff}a.c b{display:block;font-size:18px;margin-bottom:4px}a.c span{color:#8f88b5;font-size:13px}
+.note{background:#1f1a1f;border-radius:18px;padding:14px 18px;font-size:14px;color:#cfc9ea;margin:18px 0}
+code{background:#1a1340;padding:2px 7px;border-radius:8px}
+pre{background:#0b0818;border:1px solid #2f2766;border-radius:14px;padding:12px 16px;overflow:auto}pre code{background:none;padding:0}a{color:#9a78ff}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:14px 0}
+.step{flex:1 1 150px;background:#1a1340;border:1px solid #2f2766;border-radius:18px;padding:14px}.step b{display:block;margin-bottom:4px}
+.step span{font-size:13px;color:#8f88b5}.arrow{align-self:center;color:#7b4cff;font-size:22px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px 10px;border-bottom:1px solid #2f2766;text-align:left;vertical-align:top}th{color:#8f88b5;font-weight:600}
+</style></head><body><a href="index.html" style="display:inline-block;margin:0 0 14px 4px;background:#1a1340;color:#f1eefc;border:1px solid #2f2766;border-radius:99px;padding:6px 14px;font:13px -apple-system,Segoe UI,sans-serif;text-decoration:none">&larr; Anipot demo</a><main>
+<h1>Start here</h1><div class="tag">Five minutes, no setup, no real data.</div>
+<h2>What it is</h2>
+<p>Anipot reads your Terraform and network inventory, shows you <b>where an attacker could get in and how far they could go</b>,
+and plans <b>decoys</b> (fake keys, fake servers) on those paths. When someone touches a decoy, you get a <b>case file</b> about them and a checklist of what to fix.
+It only reads and writes files. It never deploys anything.</p>
+<h2>Try it (POC)</h2>
+<pre><code>pip install git+https://github.com/ZeroVectorLabs/anipot
+anipot demo --open</code></pre>
+<p>That builds a full example from made-up data: the weak spots, the planned decoys, a pretend attacker getting caught, and the case file.</p>
+<h2>Use it on your own environment</h2>
+<div class="flow"><div class="step"><b>1 Scan</b><span><code>anipot scan my-folder</code><br>Terraform files and/or an nmap or CSV inventory. One environment per run.</span></div><div class="arrow">&rarr;</div>
+<div class="step"><b>2 Review</b><span>Open dashboard.html and assets.html. Read decoys.tf before deploying anything yourself.</span></div><div class="arrow">&rarr;</div>
+<div class="step"><b>3 When caught</b><span><code>anipot investigate --report out/report.json --cloudtrail logs --opencanary logs</code></span></div></div>
+<h2>What to look at</h2>
+<div class="grid"><a class="c" href="dashboard-hybrid.html"><b>Dashboard</b><span>Weak spots and attack paths</span></a>
+<a class="c" href="assets-hybrid.html"><b>Assets</b><span>Every asset and its decoy</span></a>
+<a class="c" href="investigation.html"><b>Investigation</b><span>Case file + remediation checklist</span></a></div>
+<div class="note"><b>The AI-agent signal is weak evidence, never proof.</b> On a synthetic test set it never accused a human or a script of being an AI agent, and it says &ldquo;unknown&rdquo; when a fast, tidy human or an agent pretending to be human looks the same. It has not been tested on real attackers.</div>
+<div dir="rtl" lang="he" style="margin-top:34px;border-top:1px solid #2f2766;padding-top:10px">
+<h1>התחלה כאן</h1><div class="tag">חמש דקות, בלי התקנה מיוחדת, בלי נתונים אמיתיים.</div>
+<h2>מה זה</h2>
+<p>אניפוט קורא את קבצי ה-Terraform והרשת שלך, ומראה <b>איפה תוקף יכול להכנס ולאאן הוא יכול להגיע</b>, ומתכנן <b>פיתיונות</b> (מפתחות ושרתים מזויפים) על המסלולים האלה.
+כשמישהו נוגע בפיתיון מקבלים <b>תיק חקירה</b> עליו ורשימת מה לתקן. הכלי רק קורא וכותב קבצים, ולא מפעיל שום דבר.</p>
+<h2>לנסות (POC)</h2>
+<pre dir="ltr"><code>pip install git+https://github.com/ZeroVectorLabs/anipot
+anipot demo --open</code></pre>
+<p>זה בונה דוגמה שלמה מנתונים מזויפים: הנקודות החלשות, הפיתיונות המתוכננים, תוקף דמיוני שנתפס, ותיק החקירה.</p>
+<h2>לשימוש על הסביבה שלך</h2>
+<p dir="ltr" style="text-align:right"><code>anipot scan my-folder</code> &larr; סורק (סביבה אחת בכל הרצה)<br><code>anipot investigate --report out/report.json --cloudtrail logs --opencanary logs</code> &larr; כשנתפס מישהו</p>
+<div class="note"><b>זיהוי ה-AI הוא ראיה חלשה בלבד, ולא הוכחה.</b> במבחן סינתטי הוא לא האשים אף פעם אדם או סקריפט כסוכן AI, והוא אומר "לא ידוע" כשאין דרך להבחין. הוא לא נבדק על תוקפים אמיתיים.</div></div></main></body></html>

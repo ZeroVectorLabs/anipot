@@ -2,7 +2,7 @@ import os, re, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 import build_pages
 
-EXPECTED = {"index.html", "how-it-works.html", "limits.html", "timeline.html", "replay.html", "dashboard.html",
+EXPECTED = {"index.html", "start.html", "how-it-works.html", "limits.html", "timeline.html", "replay.html", "dashboard.html",
             "dashboard-hybrid.html", "dashboard-lab.html", "dashboard-real.html", "dashboard-onprem.html",
             "investigation.html", "assets-hybrid.html", "assets-lab.html", "assets-real.html", "assets-onprem.html", ".nojekyll"}
 

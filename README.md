@@ -11,12 +11,20 @@ When a decoy gets touched, Anipot turns the logs into one attacker timeline, wit
 
 ## Quick start
 
-Needs Python 3.9+.
+Needs Python 3.9+. **Fastest way to see it (a one-command POC, made-up data, nothing is scanned):**
+
+```bash
+pip install git+https://github.com/ZeroVectorLabs/anipot
+anipot demo --open        # builds the dashboard, assets, decoys, a caught attacker's case file and the AI check
+anipot                    # no arguments: shows where to start (English + Hebrew)
+```
+
+From a clone, for development:
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt -r requirements-dev.txt
-.venv/bin/python -m pytest -q                       # 79 tests
+.venv/bin/python -m pytest -q                       # 90 tests
 
 # 1. Scan the hybrid lab (Terraform + on-prem inventory) -> findings, attack paths, decoys, dashboard
 .venv/bin/python -m anipot scan fixtures/hybrid --out out
@@ -91,6 +99,14 @@ client fingerprints) into a score. **It is evidence, not proof:**
 - Sessions with fewer than 5 events return `unknown`.
 - A human can be fast and an agent can be slow or scripted to look human. The weights are hand-set guesses that have **not**
   been calibrated on real attacker data. Treat the score as a prompt to look closer.
+- **A verdict of "likely AI agent" needs at least one agent-only sign** (a named agent framework in the client, comments or
+  prose inside commands, parallel tool calls, output-capping habits like `head -n 40`, following bait, instant reuse of
+  discovered values, a fast corrected retry). Speed, tidy typing and "enumerates in order" are shared with skilled humans and
+  only ever give `unknown`. A human verdict needs a sign that is not about pacing, because an agent can be told to sleep.
+- `anipot eval-detector` scores it on a labeled, **synthetic** set (seeded, written from my own assumptions). Result: it never
+  called a human or a script an AI agent (0% across 4 seeds), caught agents with agent-only signs (100%), and returns `unknown`
+  for agents that look like a person, plain API agents with no client name, and fast skilled humans (about half of all AI
+  sessions end up `unknown`). That checks the detector against my assumptions, **not** against real attackers.
 - Signals degrade on weaker sources: CloudTrail timestamps have 1-second resolution, and OpenCanary is low-interaction (no typed commands).
 
 ## What it does not do

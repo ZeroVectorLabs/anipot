@@ -32,9 +32,17 @@ NL_WORDS = re.compile(r"\b(let me|i will|i'll|now i|next,|first,|then i|so that|
                       r"let's|we need|this will|to check|to see)\b", re.I)
 
 
+# AI-favouring signals that a fast, tidy human operator would NOT produce by accident. A verdict of
+# "likely_ai_agent" needs at least one of these; timing, tidiness and "enumerates in order" alone are shared with
+# skilled humans, so on their own they only ever give "unknown".
+STRONG_AI = {"agent_harness_client", "tool_style_input", "explanatory_comments", "natural_language_commands",
+             "bait_following", "instant_value_reuse", "fast_corrected_retry", "parallel_calls",
+             "agent_output_style", "identical_across_reconnects"}
+
+
 def _sig(name: str, value, weight: float, explanation: str, favors: str) -> dict:
     return {"name": name, "value": value, "weight": round(weight, 3),
-            "explanation": explanation, "favors": favors}
+            "explanation": explanation, "favors": favors, "strong": name in STRONG_AI}
 
 
 def _is_shell(e: Event) -> bool:
@@ -79,6 +87,26 @@ def _timing(events: List[Event], out: List[dict], unchecked: List[str]) -> None:
     else:
         out.append(_sig("ambiguous_timing", stats, 0.0,
                         "Timing is neither clearly machine-fast nor clearly human-slow.", "none"))
+    # speed no person or LLM round-trip can reach, evenly sustained: an automated tool
+    fast = sum(1 for g in gaps if g < 0.5) / len(gaps)
+    if len(events) >= 10 and fast >= 0.8 and max(gaps) < 2.0:
+        out[-1] = _sig("superhuman_speed", "%.0f%% of gaps under 0.5s, max %.1fs" % (fast * 100, max(gaps)), -0.55,
+                       "Many different calls fired back to back at machine speed with no pauses. An LLM needs "
+                       "about a second per step and a person far more; this is an automated tool.", "script")
+    # parallel tool calls: several DIFFERENT actions at once, repeatedly, with pauses between the batches
+    bursts, cur = [], [events[0]]
+    for a, b in zip(events, events[1:]):
+        if b.ts - a.ts <= 0.5:
+            cur.append(b)
+        else:
+            bursts.append(cur)
+            cur = [b]
+    bursts.append(cur)
+    multi = [bt for bt in bursts if len(bt) >= 2 and len({e.action for e in bt}) >= 2]
+    if len(multi) >= 2 and len(bursts) >= 3 and fast < 0.8:
+        out.append(_sig("parallel_calls", "%d batches of different actions within 0.5s" % len(multi), 0.3,
+                        "Several different calls arrived at once, more than once, with pauses between the batches. "
+                        "That is parallel tool use; a person cannot do it and a loop script repeats one action.", "ai"))
     # idle gaps / fatigue
     span = events[-1].ts - events[0].ts
     if len(events) >= 10 and span >= 120:
@@ -149,6 +177,14 @@ def _commands(events, out, unchecked):
     if js:
         out.append(_sig("tool_style_input", "%d JSON/tool-shaped inputs" % js, 0.25,
                         "Input looks like a structured tool call, not something typed.", "ai"))
+    # output-limiting, non-interactive and section-marker habits common in agent traces
+    style = sum(1 for a in acts if re.search(
+        r"--no-cli-pager|--no-pager|--output json|\s-o json|--max-items|\|\s*head -n\s*\d+|\|\s*tail -n\s*\d+|"
+        r"echo\s+['\"]\s*(={2,}|-{3,})", a))
+    if style >= 2:
+        out.append(_sig("agent_output_style", "%d commands" % style, 0.22,
+                        "Commands cap their own output (head -n N, --no-cli-pager, json output) or print section "
+                        "markers. Agents do this to keep tool output small; a person reads a terminal.", "ai"))
     # diversity / repetition
     uniq = len(set(acts)) / len(acts)
     if len(acts) >= 6 and uniq < 0.4:
@@ -286,24 +322,33 @@ def score_session(events: List[Event]) -> dict:
     _reconnects(evs, sigs, unchecked)
 
     tot = {"ai": 0.0, "human": 0.0, "script": 0.0}
-    for s in sigs:
-        if s["favors"] in tot:
-            tot[s["favors"]] += abs(s["weight"])
+    for sg in sigs:
+        if sg["favors"] in tot:
+            tot[sg["favors"]] += abs(sg["weight"])
     ai, hu, sc = tot["ai"], tot["human"], tot["script"]
+    strong_ai = sum(abs(sg["weight"]) for sg in sigs if sg["favors"] == "ai" and sg["strong"])
+    # pacing is trivially faked (an agent can be told to sleep), so a human verdict needs a sign that is not about timing
+    human_signals = sum(1 for sg in sigs if sg["favors"] == "human" and sg["name"] not in ("slow_variable_timing", "idle_gap_seen"))
+    reason = ""
     if sc >= 0.3 and sc > ai and sc >= hu:
         verdict, win, other = "likely_script", sc, max(ai, hu)
-    elif hu >= 0.3 and hu > ai:
+    elif hu >= 0.3 and hu > ai and human_signals >= 1:
         verdict, win, other = "likely_human", hu, max(ai, sc)
-    elif ai >= 0.4 and ai > max(hu, sc) + 0.15:
+    elif ai >= 0.4 and ai > max(hu, sc) + 0.15 and strong_ai >= 0.2:
         verdict, win, other = "likely_ai_agent", ai, max(hu, sc)
     else:
         verdict, win, other = "unknown", 0.0, 0.0
+        if ai >= 0.4 and strong_ai < 0.2:
+            reason = ("It behaves like an agent, but only in ways a fast, tidy human operator would too (speed, order, "
+                      "clean typing). No agent-only sign was seen, so no verdict is given. ")
+        elif hu >= 0.3 and human_signals < 1:
+            reason = ("The only human-looking signs are about pacing, which an agent told to wait would also show. ")
     if verdict == "unknown":
         conf = 0.3
     else:
         conf = min(MAX_CONFIDENCE, 0.45 + 0.45 * min(1.0, (win - other)))
     fired = [s["name"] for s in sigs if s["weight"] != 0]
-    note = ("Heuristic estimate, never proof (confidence capped at %.0f%%). Signals that fired: %s. "
+    note = (reason + "Heuristic estimate, never proof (confidence capped at %.0f%%). Signals that fired: %s. "
             "Could not be checked: %s." %
             (MAX_CONFIDENCE * 100, ", ".join(fired) or "none",
              "; ".join(unchecked) or "nothing"))

@@ -104,6 +104,88 @@ def _write_dashboard(out_dir):
     print(f"  dashboard -> {out_dir}/dashboard.html   assets -> {out_dir}/assets.html")
 
 
+GUIDE = """Anipot: find the weak spots in your environment, plant decoys on the attack paths, and investigate who touches them.
+Anipot only reads files and writes files. It never deploys anything and never touches your systems.
+
+  1. TRY IT       anipot demo                       builds a full example (no setup, uses made-up data) and shows you where to look
+  2. SCAN YOURS   anipot scan <your-folder>         a folder of Terraform (.tf) and/or a network inventory (nmap XML or CSV)
+                                                    -> dashboard.html, assets.html, decoys.tf, decoys_onprem.json
+  3. WHEN CAUGHT  anipot investigate --report <out>/report.json --cloudtrail <logs> --opencanary <logs>
+                                                    -> investigation.html: a case file per attacker + a remediation checklist
+
+Scan ONE environment per run. More: anipot <command> -h   |   https://github.com/ZeroVectorLabs/anipot
+
+אניפוט: סורק את הסביבה שלך, מוצא נקודות תקיפות, מציב פיתיונות על מסלולי התקיפה, ואחרי תפיסה מעניק תיק חקירה על התוקף.
+הכלי רק קורא וכותב קבצים. הוא לא מפעיל דבר ולא נוגע במערכות שלך.
+  1. לנסות     anipot demo                בונה דוגמה שלמה על נתונים מזויפים, בלי התקנה
+  2. לסרוק      anipot scan <תיקייה>      תיקייה של קבצי Terraform ו/או רשימת מחשבים ברשת (סריקת nmap או CSV)
+  3. כשאוחזים מישהו anipot investigate ...    תיק חקירה לכל תוקף + רשימת תיקון (המלצות בלבד)
+"""
+
+
+def cmd_demo(args):
+    """Build a complete example from the bundled, made-up lab so a new user sees every page in one command."""
+    import contextlib
+    import io
+    import webbrowser
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "demo_data")
+    out = os.path.abspath(args.out)
+    os.makedirs(out, exist_ok=True)
+    with contextlib.redirect_stdout(io.StringIO()):
+        main(["scan", os.path.join(here, "hybrid"), "--out", out])
+        main(["investigate", "--cloudtrail", os.path.join(here, "timeline", "cloudtrail.json"),
+              "--opencanary", os.path.join(here, "timeline", "opencanary.log"),
+              "--report", os.path.join(out, "report.json"), "--out", out])
+        main(["timeline", "--cloudtrail", os.path.join(here, "timeline", "cloudtrail.json"),
+              "--opencanary", os.path.join(here, "timeline", "opencanary.log"),
+              "--report", os.path.join(out, "report.json"), "--out", os.path.join(out, "timeline")])
+        main(["replay", os.path.join(here, "sample_session.json"), "--report", os.path.join(out, "report.json"),
+              "--out", os.path.join(out, "replay.html")])
+    rep = json.load(open(os.path.join(out, "report.json")))
+    sec = rep.get("combined") or rep.get("cloud") or rep
+    cases = json.load(open(os.path.join(out, "cases.json")))
+    print("Demo built in %s (made-up data, nothing was scanned or sent anywhere)\n" % out)
+    print("WHAT HAPPENED, in order:")
+    if sec.get("paths"):
+        print("  1. SCAN      found %d attack paths. Worst: %s" % (len(sec["paths"]), " -> ".join(sec["paths"][0]["nodes"])))
+    print("  2. DECOYS    planned %d decoys on those paths (files only; nothing deployed)" % len(sec.get("decoys", [])))
+    for c in cases[:1]:
+        v = c["verdict"]
+        print("  3. CAUGHT    a made-up attacker touched %d decoys: %s" % (len(c["touched"]), c["title"]))
+        print("  4. CASE FILE %s [%s]: IPs %s, keys %s" % (c["id"], c["severity"].upper(),
+              ", ".join(r["ip"] for r in c["actor"]["ips"]), ", ".join(i["access_key"] for i in c["actor"]["cloud_identities"]) or "none"))
+        print("  5. AI CHECK  %s (%s%% confidence, weak evidence; signals: %s)" % (
+              (v.get("verdict") or "unknown").replace("_", " "), int(round((v.get("confidence") or 0) * 100)), ", ".join(v.get("signals") or []) or "none"))
+        print("  6. FIX LIST  %d remediation steps, suggestions only, none are run\n" % len(c["remediation"]))
+    print("OPEN THESE:")
+    for name, what in (("dashboard.html", "1. START HERE: the weak spots and attack paths it found"),
+                       ("assets.html", "2. every asset, why it is risky, and which decoy sits next to it"),
+                       ("decoys.tf", "3. the decoys it plans (a file for you to review; Anipot never deploys it)"),
+                       ("investigation.html", "4. what you get when a decoy is touched: a case file and a remediation checklist"),
+                       ("timeline/timeline.html", "5. the attacker's moves across the data center and the cloud"),
+                       ("replay.html", "6. a step-by-step replay of one session")):
+        print("  %-26s %s" % (name, what))
+    print("\nNext: anipot scan <your-folder>   (one environment per run)")
+    if args.open:
+        webbrowser.open("file://" + os.path.join(out, "dashboard.html"))
+    return 0
+
+
+def cmd_eval_detector(args):
+    """Score the AI-agent detector on a labeled, seeded SYNTHETIC set and print what it gets right and wrong."""
+    from .evalset import evaluate
+    r = evaluate(args.per_scenario, args.seed)
+    print("%-15s %-7s %7s   verdicts" % ("scenario", "truth", "correct"))
+    for s in r["scenarios"]:
+        print("%-15s %-7s %6.0f%%   %s" % (s["scenario"], s["truth"], s["correct"] * 100,
+                                          ", ".join("%s %d%%" % (k.replace("likely_", ""), v * 100) for k, v in s["verdicts"].items())))
+    print("\nAI sessions called AI agent:        %.0f%%" % (r["ai_recall"] * 100))
+    print("Human/script sessions called AI agent: %.1f%%" % (r["false_ai_rate_on_non_ai"] * 100))
+    print("\nThese sessions are SYNTHETIC, written from my assumptions about humans, scripts and agents. This checks "
+          "the detector against those assumptions; it is not accuracy on real attackers.")
+    return 0
+
+
 def cmd_dashboard(args):
     try:
         report = json.load(open(args.report))
@@ -385,8 +467,16 @@ def main(argv=None):
     i.add_argument("--decoy", action="append", help="decoy name to keep (repeatable)")
     i.add_argument("--gap-minutes", type=float, default=30); i.add_argument("--window-hours", type=float, default=24)
     i.add_argument("--out", default="anipot_investigation"); i.set_defaults(fn=cmd_investigate)
+    dm = sub.add_parser("demo", help="build a full example on made-up data, no setup needed")
+    dm.add_argument("--out", default="anipot-demo"); dm.add_argument("--open", action="store_true", help="open the dashboard in your browser")
+    dm.set_defaults(fn=cmd_demo)
+    e = sub.add_parser("eval-detector", help="score the AI-agent detector on a labeled synthetic set")
+    e.add_argument("--per-scenario", type=int, default=100); e.add_argument("--seed", type=int, default=7); e.set_defaults(fn=cmd_eval_detector)
     d = sub.add_parser("dashboard", help="report.json -> dashboard.html")
     d.add_argument("report"); d.add_argument("--out", default="dashboard.html"); d.set_defaults(fn=cmd_dashboard)
+    if not (argv if argv is not None else sys.argv[1:]):
+        print(GUIDE)                  # no arguments: show where to start instead of an argparse error
+        return 0
     a = p.parse_args(argv)
     return a.fn(a)
 

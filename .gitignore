@@ -8,3 +8,6 @@ anipot_out/
 anipot_sessions/
 anipot_timeline/
 out/
+build/
+*.egg-info/
+anipot-demo/

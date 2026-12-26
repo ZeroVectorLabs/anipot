@@ -6,7 +6,8 @@ h1{font-size:40px;margin:0 0 6px}h2{font-size:22px;margin:30px 0 8px}p,li{color:
 a.c{display:block;background:#1a1340;border-radius:22px;padding:20px;color:#f1eefc;text-decoration:none;border:1px solid #2f2766}
 a.c:hover{border-color:#7b4cff}a.c b{display:block;font-size:18px;margin-bottom:4px}a.c span{color:#8f88b5;font-size:13px}
 .note{background:#1f1a1f;border-radius:18px;padding:14px 18px;font-size:14px;color:#cfc9ea;margin:18px 0}
-code{background:#1a1340;padding:2px 7px;border-radius:8px}a{color:#9a78ff}
+code{background:#1a1340;padding:2px 7px;border-radius:8px}
+pre{background:#0b0818;border:1px solid #2f2766;border-radius:14px;padding:12px 16px;overflow:auto}pre code{background:none;padding:0}a{color:#9a78ff}
 .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:14px 0}
 .step{flex:1 1 150px;background:#1a1340;border:1px solid #2f2766;border-radius:18px;padding:14px}.step b{display:block;margin-bottom:4px}
 .step span{font-size:13px;color:#8f88b5}.arrow{align-self:center;color:#7b4cff;font-size:22px}
@@ -16,6 +17,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px 10px;
 <p>Anipot reads Terraform and on-prem network inventories, works out attack paths (including ones that cross from the data center
 into the cloud), plans honeypot decoys on those paths, and turns decoy hits from CloudTrail and OpenCanary logs into one attacker
 timeline with a cautious &ldquo;likely AI agent&rdquo; signal. It never deploys anything and never contacts your systems.</p>
+<div class="grid"><a class="c" href="start.html" style="border-color:#7b4cff"><b>Start here (EN + עברית)</b><span>What it is, a one-command POC, and how to use it on your own environment</span></a></div>
 <h2>Scan results (four lab environments)</h2><div class="grid"><a class="c" href="dashboard-hybrid.html"><b>Hybrid: data center + cloud</b><span>The cloud side is not internet-facing. The only way in is through the data center, so neither scan alone finds the path.</span></a><a class="c" href="dashboard-lab.html"><b>Cloud: one weak AWS account</b><span>A single Terraform file with an exposed server, an admin role chain, a public bucket and a public database.</span></a><a class="c" href="dashboard-real.html"><b>Cloud: real-world Terraform</b><span>Variables, tfvars, count, for_each and a local module. Shows the expansion layer on code that is not a flat file.</span></a><a class="c" href="dashboard-onprem.html"><b>On-prem: flat network</b><span>An nmap/CSV inventory with a DMZ web server, a jump host, a file server with PII and a domain controller.</span></a></div>
 <h2>When a decoy is touched</h2><div class="grid">
 <a class="c" href="timeline.html"><b>Attacker timeline</b><span>One chain linked across on-prem and cloud, with the evidence for the link</span></a>

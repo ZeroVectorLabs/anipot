@@ -47,7 +47,8 @@ h1{font-size:40px;margin:0 0 6px}h2{font-size:22px;margin:30px 0 8px}p,li{color:
 a.c{display:block;background:#1a1340;border-radius:22px;padding:20px;color:#f1eefc;text-decoration:none;border:1px solid #2f2766}
 a.c:hover{border-color:#7b4cff}a.c b{display:block;font-size:18px;margin-bottom:4px}a.c span{color:#8f88b5;font-size:13px}
 .note{background:#1f1a1f;border-radius:18px;padding:14px 18px;font-size:14px;color:#cfc9ea;margin:18px 0}
-code{background:#1a1340;padding:2px 7px;border-radius:8px}a{color:#9a78ff}
+code{background:#1a1340;padding:2px 7px;border-radius:8px}
+pre{background:#0b0818;border:1px solid #2f2766;border-radius:14px;padding:12px 16px;overflow:auto}pre code{background:none;padding:0}a{color:#9a78ff}
 .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:14px 0}
 .step{flex:1 1 150px;background:#1a1340;border:1px solid #2f2766;border-radius:18px;padding:14px}.step b{display:block;margin-bottom:4px}
 .step span{font-size:13px;color:#8f88b5}.arrow{align-self:center;color:#7b4cff;font-size:22px}
@@ -77,6 +78,7 @@ def index() -> str:
 <p>Anipot reads Terraform and on-prem network inventories, works out attack paths (including ones that cross from the data center
 into the cloud), plans honeypot decoys on those paths, and turns decoy hits from CloudTrail and OpenCanary logs into one attacker
 timeline with a cautious &ldquo;likely AI agent&rdquo; signal. It never deploys anything and never contacts your systems.</p>
+<div class="grid"><a class="c" href="start.html" style="border-color:#7b4cff"><b>Start here (EN + עברית)</b><span>What it is, a one-command POC, and how to use it on your own environment</span></a></div>
 <h2>Scan results (four lab environments)</h2><div class="grid">%s</div>
 <h2>When a decoy is touched</h2><div class="grid">
 <a class="c" href="timeline.html"><b>Attacker timeline</b><span>One chain linked across on-prem and cloud, with the evidence for the link</span></a>
@@ -87,6 +89,40 @@ timeline with a cautious &ldquo;likely AI agent&rdquo; signal. It never deploys 
 <a class="c" href="limits.html"><b>What it does not do</b><span>Honest limits, including how weak the AI-agent signal is</span></a></div>
 <div class="note"><b>Demo data is synthetic.</b> Everything on these pages was generated from the lab fixtures in the repository, not from real
 systems or real attackers. Regenerate with <code>python scripts/build_pages.py</code>.</div>""" % cards)
+
+
+def start_page() -> str:
+    return page("Start here - Anipot", """
+<h1>Start here</h1><div class="tag">Five minutes, no setup, no real data.</div>
+<h2>What it is</h2>
+<p>Anipot reads your Terraform and network inventory, shows you <b>where an attacker could get in and how far they could go</b>,
+and plans <b>decoys</b> (fake keys, fake servers) on those paths. When someone touches a decoy, you get a <b>case file</b> about them and a checklist of what to fix.
+It only reads and writes files. It never deploys anything.</p>
+<h2>Try it (POC)</h2>
+<pre><code>pip install git+https://github.com/ZeroVectorLabs/anipot
+anipot demo --open</code></pre>
+<p>That builds a full example from made-up data: the weak spots, the planned decoys, a pretend attacker getting caught, and the case file.</p>
+<h2>Use it on your own environment</h2>
+<div class="flow"><div class="step"><b>1 Scan</b><span><code>anipot scan my-folder</code><br>Terraform files and/or an nmap or CSV inventory. One environment per run.</span></div><div class="arrow">&rarr;</div>
+<div class="step"><b>2 Review</b><span>Open dashboard.html and assets.html. Read decoys.tf before deploying anything yourself.</span></div><div class="arrow">&rarr;</div>
+<div class="step"><b>3 When caught</b><span><code>anipot investigate --report out/report.json --cloudtrail logs --opencanary logs</code></span></div></div>
+<h2>What to look at</h2>
+<div class="grid"><a class="c" href="dashboard-hybrid.html"><b>Dashboard</b><span>Weak spots and attack paths</span></a>
+<a class="c" href="assets-hybrid.html"><b>Assets</b><span>Every asset and its decoy</span></a>
+<a class="c" href="investigation.html"><b>Investigation</b><span>Case file + remediation checklist</span></a></div>
+<div class="note"><b>The AI-agent signal is weak evidence, never proof.</b> On a synthetic test set it never accused a human or a script of being an AI agent, and it says &ldquo;unknown&rdquo; when a fast, tidy human or an agent pretending to be human looks the same. It has not been tested on real attackers.</div>
+<div dir="rtl" lang="he" style="margin-top:34px;border-top:1px solid #2f2766;padding-top:10px">
+<h1>התחלה כאן</h1><div class="tag">חמש דקות, בלי התקנה מיוחדת, בלי נתונים אמיתיים.</div>
+<h2>מה זה</h2>
+<p>אניפוט קורא את קבצי ה-Terraform והרשת שלך, ומראה <b>איפה תוקף יכול להכנס ולאאן הוא יכול להגיע</b>, ומתכנן <b>פיתיונות</b> (מפתחות ושרתים מזויפים) על המסלולים האלה.
+כשמישהו נוגע בפיתיון מקבלים <b>תיק חקירה</b> עליו ורשימת מה לתקן. הכלי רק קורא וכותב קבצים, ולא מפעיל שום דבר.</p>
+<h2>לנסות (POC)</h2>
+<pre dir="ltr"><code>pip install git+https://github.com/ZeroVectorLabs/anipot
+anipot demo --open</code></pre>
+<p>זה בונה דוגמה שלמה מנתונים מזויפים: הנקודות החלשות, הפיתיונות המתוכננים, תוקף דמיוני שנתפס, ותיק החקירה.</p>
+<h2>לשימוש על הסביבה שלך</h2>
+<p dir="ltr" style="text-align:right"><code>anipot scan my-folder</code> &larr; סורק (סביבה אחת בכל הרצה)<br><code>anipot investigate --report out/report.json --cloudtrail logs --opencanary logs</code> &larr; כשנתפס מישהו</p>
+<div class="note"><b>זיהוי ה-AI הוא ראיה חלשה בלבד, ולא הוכחה.</b> במבחן סינתטי הוא לא האשים אף פעם אדם או סקריפט כסוכן AI, והוא אומר "לא ידוע" כשאין דרך להבחין. הוא לא נבדק על תוקפים אמיתיים.</div></div>""")
 
 
 def how_it_works() -> str:
@@ -158,6 +194,7 @@ def build(out: str) -> list:
     paths = [AttackPath(**p) for p in report.get("paths", [])]
     write("replay.html", with_back(render_html(events, paths, score_session(events))))
     write("index.html", index())
+    write("start.html", start_page())
     write("how-it-works.html", how_it_works())
     write("limits.html", limits())
     open(os.path.join(out, ".nojekyll"), "w").close()

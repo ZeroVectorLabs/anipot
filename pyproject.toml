@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "anipot"
+version = "0.1.0"
+description = "Scan Terraform and network inventories, find attack paths, plan honeypot decoys, and investigate who touched them. Read-only prototype."
+readme = "README.md"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+dependencies = ["python-hcl2>=8.0"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Topic :: Security",
+]
+
+[project.urls]
+Homepage = "https://github.com/ZeroVectorLabs/anipot"
+Demo = "https://zerovectorlabs.github.io/anipot/"
+
+[project.scripts]
+anipot = "anipot.cli:main"
+
+[tool.setuptools]
+packages = ["anipot"]
+
+[tool.setuptools.package-data]
+anipot = ["demo_data/*", "demo_data/*/*", "demo_data/*/*/*"]
