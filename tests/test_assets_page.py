@@ -64,9 +64,9 @@ def test_page_escapes_hostile_names_and_loads_nothing():
 
 def test_cli_scan_writes_linked_dashboard_and_assets(tmp_path, capsys):
     assert cli.main(["scan", HY, "--out", str(tmp_path)]) == 0
-    dash, assets = (tmp_path / "dashboard.html").read_text(), (tmp_path / "assets.html").read_text()
+    dash, assets = (tmp_path / "dashboard.html").read_text(encoding="utf-8"), (tmp_path / "assets.html").read_text(encoding="utf-8")
     assert 'href="assets.html"' in dash and 'href="dashboard.html"' in assets
-    report = json.loads((tmp_path / "report.json").read_text())
+    report = json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
     assert report["assets"] and report["stats"]["assets"] == len(report["assets"])
     # rebuilding from a report keeps both pages
     out = tmp_path / "again" / "d.html"

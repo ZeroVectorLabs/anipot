@@ -33,9 +33,9 @@ def test_parse_nmap_and_merge():
 
 
 def test_malformed_input(tmp_path):
-    (tmp_path / "bad.xml").write_text("<nmaprun><host><oops")
-    (tmp_path / "ent.xml").write_text('<!DOCTYPE x [<!ENTITY a "b">]><nmaprun/>')
-    (tmp_path / "bad.csv").write_text("\x00\x01garbage\nno,header")
+    (tmp_path / "bad.xml").write_text("<nmaprun><host><oops", encoding="utf-8")
+    (tmp_path / "ent.xml").write_text('<!DOCTYPE x [<!ENTITY a "b">]><nmaprun/>', encoding="utf-8")
+    (tmp_path / "bad.csv").write_text("\x00\x01garbage\nno,header", encoding="utf-8")
     for p in (str(tmp_path), str(tmp_path / "missing"), str(tmp_path / "bad.xml")):
         g = parse_network(p)
         assert list(g.assets) == ["internet"]

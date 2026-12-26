@@ -36,8 +36,8 @@ def test_empty_folder(tmp_path):
 
 
 def test_malformed_tf_skipped(tmp_path):
-    (tmp_path / "bad.tf").write_text('resource "aws_s3_bucket" "x" { bucket = \n }}}{{')
-    (tmp_path / "good.tf").write_text('resource "aws_s3_bucket" "ok" { acl = "public-read" }')
+    (tmp_path / "bad.tf").write_text('resource "aws_s3_bucket" "x" { bucket = \n }}}{{', encoding="utf-8")
+    (tmp_path / "good.tf").write_text('resource "aws_s3_bucket" "ok" { acl = "public-read" }', encoding="utf-8")
     g = parse_folder(str(tmp_path))
     assert g.assets["aws_s3_bucket.ok"].attrs["_public"] is True
 

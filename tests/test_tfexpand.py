@@ -61,9 +61,9 @@ def test_real_fixture_semantics_cross_module():
 def test_default_var_changes_outcome(tmp_path):
     (tmp_path / "main.tf").write_text(
         'variable "db" { default = false }\n'
-        'resource "aws_db_instance" "d" {\n  count = var.db ? 1 : 0\n  publicly_accessible = true\n}\n')
+        'resource "aws_db_instance" "d" {\n  count = var.db ? 1 : 0\n  publicly_accessible = true\n}\n', encoding="utf-8")
     assert not any(a.type == "aws_db_instance" for a in parse_folder(str(tmp_path)).assets.values())
-    (tmp_path / "terraform.tfvars").write_text("db = true\n")
+    (tmp_path / "terraform.tfvars").write_text("db = true\n", encoding="utf-8")
     assert "aws_db_instance.d[0]" in parse_folder(str(tmp_path)).assets
 
 
@@ -71,7 +71,7 @@ def test_module_cycle_and_missing_dir_do_not_crash(tmp_path):
     (tmp_path / "main.tf").write_text(
         'module "a" { source = "./nope" }\n'
         'module "self" { source = "." }\n'
-        'resource "aws_s3_bucket" "b" { bucket = "x" }\n')
+        'resource "aws_s3_bucket" "b" { bucket = "x" }\n', encoding="utf-8")
     g, warnings = parse_folder_with_warnings(str(tmp_path))
     assert "aws_s3_bucket.b" in g.assets and warnings
 
@@ -79,7 +79,7 @@ def test_module_cycle_and_missing_dir_do_not_crash(tmp_path):
 def test_warns_when_unrelated_folders_are_merged(tmp_path):
     for n in ("envA", "envB"):
         (tmp_path / n).mkdir()
-        (tmp_path / n / "main.tf").write_text('resource "aws_s3_bucket" "b" { bucket = "x" }\n')
+        (tmp_path / n / "main.tf").write_text('resource "aws_s3_bucket" "b" { bucket = "x" }\n', encoding="utf-8")
     g, warnings = parse_folder_with_warnings(str(tmp_path))
     assert any("2 separate Terraform folders" in w and "collided" in w for w in warnings)
     _, ok = parse_folder_with_warnings(str(tmp_path / "envA"))

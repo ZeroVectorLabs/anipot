@@ -49,9 +49,9 @@ def test_every_inferred_edge_is_labelled():
 def test_security_groups_gate_on_prem_to_cloud_edges(tmp_path):
     for f in os.listdir(HY):
         shutil.copy(os.path.join(HY, f), tmp_path / f)
-    tf = (tmp_path / "main.tf").read_text().replace('["10.0.0.0/16"]\n  }\n}\n\nresource "aws_instance"',
+    tf = (tmp_path / "main.tf").read_text(encoding="utf-8").replace('["10.0.0.0/16"]\n  }\n}\n\nresource "aws_instance"',
                                                    '["10.0.3.0/24"]\n  }\n}\n\nresource "aws_instance"', 1)
-    (tmp_path / "main.tf").write_text(tf)
+    (tmp_path / "main.tf").write_text(tf, encoding="utf-8")
     g, notes = combine(parse_folder(str(tmp_path)), parse_network(str(tmp_path)))
     into_app = {e.src for e in g.edges if e.dst == "aws_instance.app" and "hybrid" in e.note}
     assert into_app == {"host.acme-ci01"}                         # only 10.0.3.40 is allowed in
@@ -75,7 +75,7 @@ def test_explicit_links_and_unresolved_links(tmp_path):
                                            {"from": "ghost", "to": "x"}], infer=False)
     assert any(e.src == "host.a" and e.dst == "aws_instance.x" and "explicit" in e.note for e in g2.edges)
     assert any("could not resolve" in n for n in notes)
-    (tmp_path / "links.json").write_text(json.dumps({"links": [{"from": "a", "to": "b"}]}))
+    (tmp_path / "links.json").write_text(json.dumps({"links": [{"from": "a", "to": "b"}]}), encoding="utf-8")
     assert load_links(str(tmp_path)) == [{"from": "a", "to": "b"}]
     assert load_links(str(tmp_path / "none")) == []
 
@@ -85,6 +85,6 @@ def test_cli_combined_end_to_end(tmp_path, capsys):
     out = capsys.readouterr().out
     assert rc == 0 and "cross the cloud/on-prem boundary" in out
     assert (tmp_path / "decoys.tf").exists() and (tmp_path / "decoys_onprem.json").exists()
-    assert "PLANT THIS KEY ON: host.acme-ci01" in (tmp_path / "decoys.tf").read_text()
+    assert "PLANT THIS KEY ON: host.acme-ci01" in (tmp_path / "decoys.tf").read_text(encoding="utf-8")
     rc = cli.main(["scan", HY, "--separate", "--out", str(tmp_path / "s")])
     assert "cross the cloud/on-prem boundary" not in capsys.readouterr().out

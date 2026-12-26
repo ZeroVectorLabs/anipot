@@ -371,9 +371,16 @@ HANDLERS = {"ssh": h_ssh, "http": h_http, "ftp": h_ftp, "telnet": h_telnet, "red
 
 # ------------------------------------------------------------------ the server
 class _Server(socketserver.ThreadingTCPServer):
-    allow_reuse_address = True
+    # On Windows SO_REUSEADDR lets a second program bind a port that is already in use (and silently share or steal it), so
+    # Windows gets exclusive binding instead; everywhere else SO_REUSEADDR is the normal "restart quickly" setting.
+    allow_reuse_address = os.name != "nt"
     daemon_threads = True
     request_queue_size = 64
+
+    def server_bind(self):
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
 
 def _make_handler(service: str, sink: EventSink, gate: threading.BoundedSemaphore):

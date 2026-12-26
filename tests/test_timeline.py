@@ -76,7 +76,7 @@ def test_fixture_end_to_end_through_the_real_ingesters_and_cli(tmp_path, capsys)
     rp = tmp_path / "report.json"
     rp.write_text(json.dumps({**REPORT, "combined": {"decoys": REPORT["combined"]["decoys"] + [
         {"kind": "iam_user_canary", "name": "acme-prod-svc-automation-user", "near_asset": "host.ci",
-         "params": {"plant_on": "host.ci", "boundary": True}}]}}))
+         "params": {"plant_on": "host.ci", "boundary": True}}]}}), encoding="utf-8")
     rc = cli.main(["timeline", "--cloudtrail", os.path.join(FX, "cloudtrail.json"),
                    "--opencanary", os.path.join(FX, "opencanary.log"), "--report", str(rp), "--out", str(tmp_path / "o")])
     out = capsys.readouterr().out

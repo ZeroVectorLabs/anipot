@@ -48,10 +48,10 @@ def test_same_ip_after_a_quiet_gap_becomes_a_second_session():
 def test_no_decoy_filter_keeps_every_node_and_formats_vary(tmp_path):
     rec = {"logtype": 4002, "utc_time": "2026-12-20T03:14:00Z", "node_id": "n1", "src_host": "9.9.9.9",
            "logdata": {"USERNAME": "a", "PASSWORD": "b"}}
-    (tmp_path / "a.log").write_text("Dec 20 03:14:00 host opencanaryd: " + json.dumps(rec) + "\n")  # syslog prefix
+    (tmp_path / "a.log").write_text("Dec 20 03:14:00 host opencanaryd: " + json.dumps(rec) + "\n", encoding="utf-8")  # syslog prefix
     with gzip.open(tmp_path / "b.log.gz", "wt", encoding="utf-8") as fh:
         fh.write(json.dumps({**rec, "src_host": "8.8.8.8", "utc_time": "2026-12-20 03:15:00.5"}) + "\n")
-    (tmp_path / "c.log").write_text(json.dumps({"logtype": 4002, "node_id": "n", "src_host": "7.7.7.7"}) + "\n")  # no time
+    (tmp_path / "c.log").write_text(json.dumps({"logtype": 4002, "node_id": "n", "src_host": "7.7.7.7"}) + "\n", encoding="utf-8")  # no time
     sessions = ingest(load_records(str(tmp_path)))
     assert set(sessions) == {"9.9.9.9", "8.8.8.8"}
 
@@ -60,7 +60,7 @@ def test_decoy_names_come_from_report_kinds(tmp_path):
     rp = tmp_path / "report.json"
     rp.write_text(json.dumps({"combined": {"decoys": [{"kind": "host_honeypot", "name": "h1"},
                                                       {"kind": "iam_user_canary", "name": "cloud-one"}]},
-                              "decoys": [{"kind": "service_canary", "name": "s1"}]}))
+                              "decoys": [{"kind": "service_canary", "name": "s1"}]}), encoding="utf-8")
     assert decoy_names_from_report(str(rp)) == ["h1", "s1"]
     assert decoy_names_from_report(str(tmp_path / "nope")) == []
 
