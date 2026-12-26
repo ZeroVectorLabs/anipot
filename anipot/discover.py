@@ -194,6 +194,16 @@ def scan_network(net: ipaddress.IPv4Network, ports: Optional[List[int]] = None, 
     return found
 
 
+def parse_arp(text: str, net: ipaddress.IPv4Network) -> List[str]:
+    """`arp -an` output -> addresses in `net` this computer has recently talked to (reading a cache; sends nothing)."""
+    ips = []
+    for line in text.splitlines():
+        m = re.search(r"\((\d+\.\d+\.\d+\.\d+)\) at (?!\(incomplete\))([0-9a-fA-F:]+)", line)
+        if m and ipaddress.ip_address(m.group(1)) in net and not m.group(2).lower().startswith(("ff:ff", "1:0:5e")):
+            ips.append(m.group(1))
+    return sorted(set(ips), key=lambda x: tuple(int(i) for i in x.split(".")))
+
+
 def infer_role(ports: List[int]) -> str:
     p = set(ports)
     if {88, 389} <= p:
@@ -214,7 +224,7 @@ def infer_role(ports: List[int]) -> str:
         return "web device"
     if 22 in p:
         return "ssh host"
-    return "device"
+    return "device (no open ports found)" if not p else "device"
 
 
 def _services(ports: List[int]) -> str:
@@ -257,3 +267,19 @@ def write_inventory(rows: List[dict], path: str) -> None:
 def write_hardware(local: dict, path: str) -> None:
     with open(path, "w") as fh:
         json.dump(local, fh, indent=1)
+
+
+def tripwire_specs(rows: List[dict]) -> list:
+    """Generic early-warning decoys for a flat LAN where no attack path to a valuable host was found.
+    A fake file server and a fake SSH box that nobody has a reason to use: any touch means scanning or a foothold."""
+    from .models import DecoySpec
+    me = next((r for r in rows if "foothold" in r["tags"] or r["role"] == "this computer"), rows[0] if rows else None)
+    if not me:
+        return []
+    near = "host." + re.sub(r"[^A-Za-z0-9_.-]", "-", me["hostname"].strip())
+    why = ("No attack path to a valuable host was found, but a flat network is still where scanning and lateral movement show up first. "
+           "This %s has no legitimate users, so any touch is a high-signal alert.")
+    return [DecoySpec(kind="host_honeypot", name="lan-fs90", near_asset=near, path_index=0, rationale=why % "fake file server",
+                      params={"services": ["smb", "ftp"], "subnet": me["subnet"]}),
+            DecoySpec(kind="host_honeypot", name="lan-ssh91", near_asset=near, path_index=0, rationale=why % "fake SSH server",
+                      params={"services": ["ssh"], "subnet": me["subnet"]})]

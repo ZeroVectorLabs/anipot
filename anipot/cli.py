@@ -196,7 +196,11 @@ def cmd_discover(args):
         print("\nProbing %s (%d addresses, %d common ports, plain TCP connects only; no logins, no exploits)..." %
               (net, net.num_addresses, len(ports)))
         hosts = d.scan_network(net, ports, timeout=args.timeout)
-        print("Found %d host(s) answering." % len(hosts))
+        known = {h["ip"] for h in hosts}
+        quiet = [ip for ip in d.parse_arp(d._run(["arp", "-an"]), net) if ip not in known and ip != local["primary_ip"]]
+        hosts += [{"ip": ip, "ports": [], "hostname": ""} for ip in quiet]
+        print("Found %d host(s) answering on a probed port, plus %d more this computer has recently talked to (from its ARP cache) "
+              "that answer on none of the probed ports, like phones, TVs and IoT devices." % (len(hosts) - len(quiet), len(quiet)))
     else:
         print("\nOnly this computer was inventoried. To find other devices on your network add:  --network auto --i-own-this-network")
     rows = d.build_inventory(hosts, local, args.entry)
@@ -217,9 +221,20 @@ def cmd_discover(args):
     rep = json.load(open(os.path.join(args.out, "report.json")))
     sec = rep.get("onprem") or rep.get("combined") or rep
     print("\nWHERE TO PUT HONEYPOTS (recommendations; nothing is deployed):")
-    if not sec.get("decoys"):
-        print("  none: no attack path to a valuable host was found in what was discovered.")
-    for dcy in sec.get("decoys", []):
+    decoys = list(sec.get("decoys", []))
+    if not decoys:
+        from .onprem import parse_network
+        from .onprem_decoys import render_onprem, validate_onprem
+        specs = d.tripwire_specs(rows)
+        text = render_onprem(specs, parse_network(args.out))
+        ok, msg = validate_onprem(text)
+        if ok:
+            with open(os.path.join(args.out, "decoys_onprem.json"), "w") as fh:
+                fh.write(text)
+            decoys = [{"name": sp.name, "near_asset": sp.near_asset, "rationale": sp.rationale} for sp in specs]
+            print("  No attack path to a valuable host was found, so these are generic early-warning tripwires (config validated: %s)." % msg)
+            print("  Run them on a spare, isolated device (e.g. a Raspberry Pi with OpenCanary) on the same network.")
+    for dcy in decoys:
         print("  - %s next to %s" % (dcy["name"], dcy["near_asset"]))
         print("      %s" % dcy.get("rationale", ""))
     if sec.get("paths"):

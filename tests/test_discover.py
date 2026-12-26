@@ -122,6 +122,7 @@ def test_cli_discover_end_to_end_recommends_decoys(tmp_path, monkeypatch, capsys
             {"ip": "192.168.1.50", "ports": [88, 389, 445, 3389], "hostname": "dc1"}, {"ip": "192.168.1.60", "ports": [22, 5432], "hostname": "db1"}]
     monkeypatch.setattr(d, "local_inventory", _local_full)
     monkeypatch.setattr(d, "scan_network", lambda *a, **k: fake)
+    monkeypatch.setattr(d, "_run", lambda *a, **k: "")                      # do not read this machine's real ARP cache in tests
     assert cli.main(["discover", "--network", "192.168.1.0/24", "--i-own-this-network", "--out", str(tmp_path)]) == 0
     out = capsys.readouterr().out
     assert "WHERE TO PUT HONEYPOTS" in out and "nothing is deployed" in out
@@ -135,3 +136,22 @@ def test_cli_discover_without_network_only_inventories_this_computer(tmp_path, m
     monkeypatch.setattr(d, "local_inventory", _local_full)
     assert cli.main(["discover", "--out", str(tmp_path)]) == 0
     assert "--network auto --i-own-this-network" in capsys.readouterr().out
+
+
+def test_parse_arp_keeps_only_real_neighbours_in_the_range():
+    import ipaddress
+    text = ("? (192.168.1.254) at aa:bb:cc:dd:ee:01 on en0 ifscope [ethernet]\n? (192.168.1.30) at (incomplete) on en0\n"
+            "? (192.168.1.77) at 12:34:56:78:9a:bc on en0\n? (192.168.1.255) at ff:ff:ff:ff:ff:ff on en0\n? (10.0.0.9) at aa:aa:aa:aa:aa:aa on en1\n")
+    assert d.parse_arp(text, ipaddress.ip_network("192.168.1.0/24")) == ["192.168.1.77", "192.168.1.254"]
+
+
+def test_a_flat_lan_with_nothing_valuable_still_gets_validated_tripwire_decoys(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(d, "local_inventory", _local_full)
+    monkeypatch.setattr(d, "scan_network", lambda *a, **k: [{"ip": "192.168.1.254", "ports": [80, 443], "hostname": "router"}])
+    monkeypatch.setattr(d, "_run", lambda *a, **k: "")
+    assert cli.main(["discover", "--network", "192.168.1.0/24", "--i-own-this-network", "--out", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "generic early-warning tripwires" in out and "lan-fs90" in out and "isolated device" in out
+    from anipot.onprem_decoys import validate_onprem
+    text = open(tmp_path / "decoys_onprem.json").read()
+    assert validate_onprem(text)[0] and "lan-ssh91" in text
